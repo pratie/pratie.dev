@@ -38,7 +38,7 @@ From [chapter 3](/inference-engineering/latency-and-throughput).
 
 - **Time to first token (TTFT).** The wait between sending a request and seeing the first piece of the answer.
 - **Tokens per second (TPS).** The pace of the answer. For one user it is a latency number. Added up over everyone it is a throughput number.
-- **Inter-token latency (ITL).** The gap between two tokens. A gap of 10 milliseconds is 100 tokens a second.
+- **Inter-token latency (ITL).** The gap between two tokens. A gap of 10 milliseconds is 100 tokens a second. Also called time per output token, or TPOT.
 - **Percentiles (P50, P90, P99).** Sort every request from fastest to slowest. P99 is the time that 99% of them beat.
 - **Inference time.** Measured on the server, from when the model starts on a request to when it finishes.
 - **End-to-end time.** Measured from the user's side, including the network and any queue.

@@ -50,6 +50,8 @@ These two map directly onto the two phases you will meet in [the next chapter](/
 
 </CalcFig>
 
+The figure is one sum, and it is worth knowing by heart. The whole wait is the time to the first token, plus one gap between tokens for every token after the first.
+
 Which of the two matters more depends on the product.
 
 In a chat, the answer is read as it streams. People read at roughly 250 words a minute, which is five or six tokens a second. Any model writing faster than that is already ahead of the reader, so the first token is what makes a chat feel quick or slow.
@@ -67,7 +69,7 @@ So when you read a TPS figure, ask which it is:
 - **Per user** is a latency number. It says how the answer feels.
 - **Total** is a throughput number. It says how much the hardware earns per hour.
 
-There is a third way of saying the per-user one: the gap between two tokens, called inter-token latency. A gap of 10 milliseconds is 100 tokens a second.
+There is a third way of saying the per-user one: the gap between two tokens. The book calls it inter-token latency, or ITL. You will just as often see it called time per output token, or TPOT. A gap of 10 milliseconds is 100 tokens a second.
 
 ## The first token depends on the prompt
 

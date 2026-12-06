@@ -58,10 +58,10 @@ Fifty thousand hours sounds like a long time. It is not, once you multiply.
 
 <CalcFig
   calc="failures"
-  inputs={[{ id: 'gpus', label: 'GPUs you are running', min: 8, max: 5000, step: 8, value: 8 }]}
+  inputs={[{ id: 'gpus', label: 'GPUs in your fleet', min: 8, max: 5000, step: 8, value: 8 }]}
 >
 
-**How often to expect a failure**, at the rate Meta reported. The rate comes from training runs, so treat it as a rough guide for inference.
+**Rare per-chip failures turn into weekly routine once you run a fleet.** Drag the slider from 8 GPUs up to a few hundred to watch the gap between failures shrink from months to days. Estimated from Meta's Llama 3 training failure rate (a rough guide for inference).
 
 </CalcFig>
 
@@ -100,14 +100,14 @@ On your own GPUs there is no price per token. There is rent, and it is the same 
 <CalcFig
   calc="permillion"
   inputs={[
-    { id: 'gpus', label: 'GPUs', min: 1, max: 64, value: 8 },
+    { id: 'gpus', label: 'GPUs rented', min: 1, max: 64, value: 8 },
     { id: 'rent', label: 'Rent per GPU per hour, in dollars', min: 0.5, max: 10, step: 0.5, value: 4 },
-    { id: 'speed', label: 'Tokens per second at full load', min: 500, max: 50000, step: 500, value: 12000 },
-    { id: 'busy', label: 'Share of the time it is busy', min: 5, max: 100, step: 5, value: 40, unit: '%' },
+    { id: 'speed', label: 'Max tokens/s (at 100% load)', min: 500, max: 50000, step: 500, value: 12000 },
+    { id: 'busy', label: 'How busy the GPUs stay', min: 5, max: 100, step: 5, value: 40, unit: '%' },
   ]}
 >
 
-**The price of your own tokens.** Invented numbers. Move the last slider and watch the price change while the rent stays exactly the same.
+**Idle GPU time quietly multiplies your real cost per token.** Move "How busy the GPUs stay" down from 100% to 20% and watch the real price per million jump fivefold while hourly rent never changes. Made-up example numbers.
 
 </CalcFig>
 

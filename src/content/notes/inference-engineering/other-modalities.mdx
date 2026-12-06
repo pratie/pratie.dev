@@ -17,6 +17,7 @@ book:
 ---
 
 import CalcFig from '../../../components/figures/CalcFig.astro';
+import FamiliesFig from '../../../components/figures/FamiliesFig.astro';
 
 Up to here, everything has been text in and text out.
 
@@ -33,6 +34,12 @@ That one distinction settles the bottleneck.
 A token writer spends its time in decode, fetching the weights again for every token. It is limited by memory bandwidth, and everything from the last four chapters applies: the KV cache, quantization, speculation, the same engines.
 
 A denoiser has no decode. Every step is like prefill, a large calculation over everything at once. It is limited by compute, and it needs different tricks.
+
+<FamiliesFig>
+
+**Almost every generative AI model works in one of these two ways.** Knowing which family a model belongs to immediately tells you whether it is waiting on memory (top) or maxed out on math (bottom). Conceptual diagram.
+
+</FamiliesFig>
 
 So for each kind of model below, I ask two questions. Which family is it? And what does "fast" mean for the person using it?
 
@@ -118,12 +125,12 @@ The early steps decide the layout of the picture. The later steps only fill in d
   calc="imagesteps"
   inputs={[
     { id: 'steps', label: 'Denoising steps', min: 4, max: 60, value: 50 },
-    { id: 'until', label: 'Steps that use guidance', min: 10, max: 100, step: 10, value: 60, unit: '%' },
+    { id: 'until', label: 'Steps using prompt guidance', min: 10, max: 100, step: 10, value: 60, unit: '%' },
     { id: 'pass', label: 'Time for one pass', min: 20, max: 500, step: 10, value: 80, unit: ' ms' },
   ]}
 >
 
-**Fewer passes, same number of steps.** The pass time is made up. The arithmetic is the book's: with guidance on only the first 30 of 50 steps, 100 passes become 80.
+**Turning off prompt guidance on the later steps saves passes without cutting total steps.** Drag "Steps using prompt guidance" down from 100% to 60% to see 100 passes shrink to 80. Example pass time; step arithmetic from the book.
 
 </CalcFig>
 

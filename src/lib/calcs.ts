@@ -76,51 +76,61 @@ export const KV_MODELS = [
 
 /** One GPU, a crowd, and whether it serves them one at a time or several together. */
 function crowd(v: Values): Result {
-  const each = v.tokens / v.speed;
+  const speed = v.speed ?? 50;
+  const each = v.tokens / speed;
   const alone = v.people * each;
-  const kept = v.kept / 100;
+  const kept =
+    v.together <= 1
+      ? 1
+      : v.kept !== undefined
+        ? v.kept / 100
+        : Math.max(0.5, 1 - 0.1 * Math.log2(v.together));
   const rounds = Math.ceil(v.people / v.together);
-  const shared = (rounds * v.tokens) / (v.speed * kept);
+  const shared = (rounds * v.tokens) / (speed * kept);
   const longest = Math.max(alone, shared);
+  const eachBatched = each / kept;
   return {
     rows: [
-      { label: 'One answer, nobody else around', text: span(each), bar: share(each, longest) },
-      { label: 'Last person, one at a time', text: span(alone), bar: share(alone, longest), tone: 'warn' },
-      { label: `Last person, ${v.together} at a time`, text: span(shared), bar: share(shared, longest), tone: 'pen' },
+      { label: '1 person alone', text: span(each), bar: share(each, longest) },
+      { label: `Last of ${v.people}, one at a time`, text: span(alone), bar: share(alone, longest), tone: v.people > 1 ? 'warn' : undefined },
+      { label: `Last of ${v.people}, ${v.together} at once`, text: span(shared), bar: share(shared, longest), tone: 'pen' },
     ],
     answer:
-      v.together === 1
-        ? `With one request at a time, person number ${v.people} waits ${span(alone - each)} before their answer even starts.`
-        : shared >= alone
-          ? `With this few people, sharing only slows everyone down: ${span(each / kept)} an answer instead of ${span(each)}.`
-          : `Running ${v.together} together makes each answer slower, ${span(each / kept)} instead of ${span(each)}, but the last person is done ${count(alone / shared, 1)} times sooner.`,
+      v.people === 1
+        ? `With only one person asking, the answer finishes in ${span(each)}.`
+        : v.together === 1
+          ? `Serving one person at a time, person #${v.people} waits ${span(alone - each)} before their answer even starts.`
+          : shared >= alone
+            ? `With this few people, batching does not help yet. Everyone finishes in ${span(alone)} one at a time.`
+            : `Running ${v.together} requests at once makes each person's reply slightly slower (${span(eachBatched)} instead of ${span(each)}), but the last person finishes ${count(alone / shared, 1)} times sooner.`,
   };
 }
 
 /** Paying per token against renting GPUs by the hour. */
 function breakeven(v: Values): Result {
+  const speed = v.speed ?? 2500;
   const perDay = v.millions * 1e6;
   const api = v.millions * v.price;
-  const capacity = v.speed * 86400 * (v.busy / 100);
+  const capacity = speed * 86400 * (v.busy / 100);
   const gpus = Math.max(1, Math.ceil(perDay / capacity));
   const own = gpus * v.rent * 24;
   const most = Math.max(api, own);
   const even = (v.rent * 24) / v.price;
   return {
     rows: [
-      { label: 'Per-token API, per day', text: dollars(api), bar: share(api, most), tone: api <= own ? 'pen' : undefined },
+      { label: 'Pay-per-token API (per day)', text: dollars(api), bar: share(api, most), tone: api <= own ? 'pen' : undefined },
       {
-        label: `${gpus} rented GPU${gpus > 1 ? 's' : ''}, per day`,
+        label: `Renting ${gpus} GPU${gpus > 1 ? 's' : ''} (24 hours)`,
         text: dollars(own),
         bar: share(own, most),
         tone: own < api ? 'pen' : undefined,
       },
-      { label: 'One GPU pays for itself at', text: `${count(even, even < 10 ? 1 : 0)}M tokens a day` },
+      { label: 'One GPU breaks even above', text: `${count(even, even < 10 ? 1 : 0)}M tokens/day` },
     ],
     answer:
       api <= own
-        ? `At this volume the API is cheaper, by ${dollars(own - api)} a day. The GPU costs the same whether it is busy or idle.`
-        : `At this volume your own GPUs are cheaper, by ${dollars(api - own)} a day, before counting the engineering time to run them.`,
+        ? `The API saves ${dollars(own - api)} a day here. A rented GPU charges you the same whether it is busy or sitting idle.`
+        : `Renting your own GPUs saves ${dollars(api - own)} a day at this traffic, before counting the engineering time to run them.`,
   };
 }
 
@@ -133,11 +143,11 @@ function latency(v: Values): Result {
   return {
     rows: [
       { label: 'Network and queue', text: span(before), bar: share(before, total) },
-      { label: 'Prefill, up to the first token', text: span(first), bar: share(first, total) },
-      { label: `Decode, ${count(v.tokens)} tokens`, text: span(stream), bar: share(stream, total), tone: 'pen' },
-      { label: 'Start to finish', text: span(total) },
+      { label: 'Reading prompt (prefill)', text: span(first), bar: share(first, total) },
+      { label: `Writing ${count(v.tokens)} tokens (decode)`, text: span(stream), bar: share(stream, total), tone: 'pen' },
+      { label: 'Total wait, start to finish', text: span(total) },
     ],
-    answer: `The reader sees the first word after ${span(before + first)} and the last after ${span(total)}. ${count(share(stream, total) * 100)}% of the wait is decode.`,
+    answer: `The first word shows up after ${span(before + first)}, and the last word finishes at ${span(total)}. ${count(share(stream, total) * 100)}% of the wait is writing.`,
   };
 }
 
@@ -150,16 +160,16 @@ function ceiling(v: Values): Result {
   const tps = gpu.bandwidth / weights;
   return {
     rows: [
-      { label: 'Weights', text: gigabytes(weights), bar: share(weights, Math.max(weights, gpu.vram)), tone: fits ? undefined : 'warn' },
-      { label: `Memory on one ${gpu.name}`, text: gigabytes(gpu.vram), bar: share(gpu.vram, Math.max(weights, gpu.vram)) },
-      { label: 'Left for the KV cache', text: fits ? gigabytes(gpu.vram - weights) : 'none', tone: roomy ? undefined : 'warn' },
-      { label: 'Ceiling for one stream', text: fits ? `${count(tps, tps < 10 ? 1 : 0)} tokens/s` : 'does not fit', tone: 'pen' },
+      { label: 'Model weights in memory', text: gigabytes(weights), bar: share(weights, Math.max(weights, gpu.vram)), tone: fits ? undefined : 'warn' },
+      { label: `${gpu.name} GPU memory`, text: gigabytes(gpu.vram), bar: share(gpu.vram, Math.max(weights, gpu.vram)) },
+      { label: 'Room left for KV cache', text: fits ? gigabytes(gpu.vram - weights) : 'none', tone: roomy ? undefined : 'warn' },
+      { label: 'Max speed for 1 user', text: fits ? `${count(tps, tps < 10 ? 1 : 0)} tok/s` : 'does not fit', tone: 'pen' },
     ],
     answer: !fits
-      ? `${gigabytes(weights)} of weights will not load into ${gpu.vram} GB. Use fewer bits, a bigger GPU, or more than one.`
+      ? `Too big: ${gigabytes(weights)} of weights will not fit in ${gpu.vram} GB. Use fewer bits, a larger GPU, or multiple GPUs.`
       : roomy
-        ? `It fits with room to work. Reading ${gigabytes(weights)} once per token at ${count(gpu.bandwidth / 1000, 2)} TB/s allows at most ${count(tps, tps < 10 ? 1 : 0)} tokens a second for a single stream.`
-        : `It loads, but less than half the weights' size is left over for the KV cache, so long prompts and batches will run out of memory.`,
+        ? `Fits with room to spare. Fetching ${gigabytes(weights)} once per token at ${count(gpu.bandwidth / 1000, 2)} TB/s caps one stream at about ${count(tps, tps < 10 ? 1 : 0)} tokens/s.`
+        : `Barely fits. Less than half the model's size is left for the KV cache, so long chats or batches will run out of memory.`,
   };
 }
 
@@ -177,17 +187,17 @@ function balance(v: Values): Result {
   const percent = (x: number) => `${count(x * 100, x < 0.1 ? 1 : 0)}%`;
   return {
     rows: [
-      { label: `What one ${gpu.name} can do for each byte it fetches`, text: `${count(supply)} operations` },
-      { label: 'What this pass needs for each byte', text: `${count(demand)} operation${demand === 1 ? '' : 's'}` },
-      { label: 'Arithmetic in use', text: percent(compute), bar: compute, tone: compute >= 1 ? 'pen' : undefined },
-      { label: 'Memory speed in use', text: percent(memory), bar: memory, tone: memory >= 1 ? 'pen' : undefined },
+      { label: `${gpu.name} balance point`, text: `${count(supply)} ops per byte` },
+      { label: 'This pass needs', text: `${count(demand)} op${demand === 1 ? '' : 's'} per byte` },
+      { label: 'Math power used', text: percent(compute), bar: compute, tone: compute >= 1 ? 'pen' : undefined },
+      { label: 'Memory speed used', text: percent(memory), bar: memory, tone: memory >= 1 ? 'pen' : undefined },
     ],
     answer:
       Math.abs(demand - supply) < supply * 0.03
-        ? `This is the balance point for this chip. The arithmetic and the memory are both fully used, and neither is waiting for the other.`
+        ? `Right at the balance point. Math and memory are both running at full speed, and neither is waiting on the other.`
         : demand < supply
-        ? `Memory is the limit. The chip finishes its sums and waits for the next weights, so ${percent(compute)} of its arithmetic is in use. The two limits meet at about ${count(supply)} tokens in one pass.`
-        : `Arithmetic is the limit. The weights arrive faster than the chip can use them, so ${percent(memory)} of its memory speed is in use. The two limits meet at about ${count(supply)} tokens in one pass.`,
+          ? `Memory is the bottleneck. The chip spends most of its time waiting for weights, using only ${percent(compute)} of its math power. Both limits meet near ${count(supply)} tokens.`
+          : `Compute is the bottleneck. Weights arrive faster than the chip can multiply them, using ${percent(memory)} of memory speed. Both limits meet near ${count(supply)} tokens.`,
   };
 }
 
@@ -197,13 +207,17 @@ function kvsize(v: Values): Result {
   const perToken = 2 * model.layers * model.width * (v.bits / 8);
   const perRequest = (perToken * v.context) / 1e9;
   const all = perRequest * v.requests;
+  const h100Pct = (all / 80) * 100;
   return {
     rows: [
-      { label: 'One token', text: `${count(perToken / 1000, perToken < 1e5 ? 1 : 0)} KB` },
-      { label: `One request, ${count(v.context)} tokens`, text: gigabytes(perRequest), bar: share(perRequest, all) },
-      { label: `${v.requests} requests at once`, text: gigabytes(all), bar: 1, tone: 'pen' },
+      { label: 'Memory per token', text: `${count(perToken / 1000, perToken < 1e5 ? 1 : 0)} KB` },
+      { label: `1 chat (${count(v.context)} tokens)`, text: gigabytes(perRequest), bar: share(perRequest, all) },
+      { label: `${v.requests} chats at once`, text: gigabytes(all), bar: 1, tone: all > 80 ? 'warn' : 'pen' },
     ],
-    answer: `${model.name} stores ${count(2 * model.layers * model.width)} numbers for every token it has read. At this setting the cache alone needs ${gigabytes(all)}.`,
+    answer:
+      all >= 80
+        ? `The cache alone takes ${gigabytes(all)}, which is already bigger than an entire 80 GB H100 GPU before you even load the model weights.`
+        : `${model.name} saves ${count(2 * model.layers * model.width)} numbers per token. Across ${v.requests} chats, the cache takes ${gigabytes(all)} (${count(h100Pct, h100Pct < 10 ? 1 : 0)}% of an 80 GB H100).`,
   };
 }
 
@@ -215,14 +229,18 @@ function speculate(v: Values): Result {
   const speedup = made / cost;
   return {
     rows: [
-      { label: 'Tokens per big-model pass', text: count(made, 2), bar: share(made, v.draft + 1), tone: 'pen' },
-      { label: 'Cost of one round', text: `${count(cost, 2)} passes`, bar: share(cost, v.draft + 1) },
-      { label: 'Speed compared with no drafting', text: `${count(speedup, 2)}×`, tone: speedup < 1 ? 'warn' : 'pen' },
+      { label: 'Average tokens per round', text: count(made, 2), bar: share(made, v.draft + 1), tone: 'pen' },
+      { label: 'Work per round', text: `${count(cost, 2)} passes`, bar: share(cost, v.draft + 1) },
+      {
+        label: 'Speed vs normal decoding',
+        text: speedup < 1 ? `${count(speedup, 2)}× (slower)` : `${count(speedup, 2)}× faster`,
+        tone: speedup < 1 ? 'warn' : 'pen',
+      },
     ],
     answer:
       speedup < 1
-        ? `This is slower than not drafting at all. The drafts cost more than the tokens they save.`
-        : `Each round yields ${count(made, 2)} tokens for the price of ${count(cost, 2)} passes, so decode runs ${count(speedup, 2)} times as fast.`,
+        ? `Slower than normal decoding. The draft model spends more time guessing than its right guesses save.`
+        : `Each round produces ${count(made, 2)} tokens for the work of ${count(cost, 2)} normal passes, making writing ${count(speedup, 2)} times faster.`,
   };
 }
 
@@ -236,14 +254,14 @@ function gpucount(v: Values): Result {
   const gpus = sizes.find((n) => n >= exact) ?? Math.ceil(exact / 8) * 8;
   return {
     rows: [
-      { label: 'Weights', text: gigabytes(weights), bar: share(weights, gpus * gpu.vram) },
-      { label: 'With room for the KV cache', text: gigabytes(needed), bar: share(needed, gpus * gpu.vram) },
-      { label: `${gpus} × ${gpu.name}`, text: gigabytes(gpus * gpu.vram), bar: 1, tone: 'pen' },
+      { label: 'Model weights', text: gigabytes(weights), bar: share(weights, gpus * gpu.vram) },
+      { label: 'Weights + KV cache room', text: gigabytes(needed), bar: share(needed, gpus * gpu.vram) },
+      { label: `GPUs to rent (${gpus} × ${gpu.name})`, text: gigabytes(gpus * gpu.vram), bar: 1, tone: gpus > 8 ? 'warn' : 'pen' },
     ],
     answer:
       gpus > 8
-        ? `That is more than one node of eight GPUs: ${gpus} of them, which means inference across machines.`
-        : `${count(exact, 1)} GPUs' worth of memory, rounded up to the next size you can rent: ${gpus}.`,
+        ? `Needs ${gpus} GPUs, which is more than one 8-GPU server. The model now has to communicate across slower network cables between machines.`
+        : `Needs ${count(exact, 1)} GPUs' worth of memory. Since GPUs are rented in 1, 2, 4 or 8, you rent ${gpus}.`,
   };
 }
 
@@ -255,13 +273,13 @@ function imagesteps(v: Values): Result {
   const each = v.pass / 1000;
   return {
     rows: [
-      { label: 'Guidance on every step', text: `${full} passes, ${span(full * each)}`, bar: 1 },
-      { label: `Guidance on the first ${guided}`, text: `${cut} passes, ${span(cut * each)}`, bar: share(cut, full), tone: 'pen' },
+      { label: 'Guidance on every step', text: `${full} passes (${span(full * each)})`, bar: 1 },
+      { label: `Guidance on first ${guided} steps`, text: `${cut} passes (${span(cut * each)})`, bar: share(cut, full), tone: 'pen' },
     ],
     answer:
       cut === full
-        ? `Every step runs the model twice, once with the prompt and once without, so ${v.steps} steps are ${full} passes.`
-        : `Dropping guidance after step ${guided} saves ${full - cut} passes, ${count((1 - cut / full) * 100)}% of the work, without changing the number of steps.`,
+        ? `Guidance runs the model twice per step (once with your prompt, once without), so ${v.steps} steps take ${full} passes.`
+        : `Skipping guidance after step ${guided} avoids ${full - cut} passes, cutting ${count((1 - cut / full) * 100)}% of the time while keeping all ${v.steps} steps.`,
   };
 }
 
@@ -270,15 +288,26 @@ function coldstart(v: Values): Result {
   const image = (v.image * 1000) / v.speed;
   const weights = (v.weights * 1000) / v.speed;
   const total = v.machine + image + weights + v.engine;
+  const parts = [
+    { name: 'waiting for a machine', time: v.machine },
+    { name: 'pulling the container', time: image },
+    { name: 'downloading the weights', time: weights },
+    { name: 'warming up the engine', time: v.engine },
+  ];
+  const biggest = parts.reduce((a, b) => (b.time > a.time ? b : a));
+  const biggestPct = total > 0 ? Math.round((biggest.time / total) * 100) : 0;
   return {
     rows: [
-      { label: 'Getting a machine', text: span(v.machine), bar: share(v.machine, total) },
-      { label: `Pulling a ${v.image} GB image`, text: span(image), bar: share(image, total) },
-      { label: `Loading ${v.weights} GB of weights`, text: span(weights), bar: share(weights, total) },
-      { label: 'Starting the engine', text: span(v.engine), bar: share(v.engine, total) },
-      { label: 'Until the first request is served', text: span(total), tone: 'pen' },
+      { label: 'Waiting for a machine', text: span(v.machine), bar: share(v.machine, total) },
+      { label: `Pulling container (${v.image} GB)`, text: span(image), bar: share(image, total) },
+      { label: `Downloading weights (${v.weights} GB)`, text: span(weights), bar: share(weights, total), tone: biggest.time === weights ? 'warn' : undefined },
+      { label: 'Warming up the engine', text: span(v.engine), bar: share(v.engine, total) },
+      { label: 'Total cold start', text: span(total), tone: 'pen' },
     ],
-    answer: `A new replica is useful ${span(total)} after you ask for it. Any traffic that arrives in that time waits in the queue or lands on the replicas you already have.`,
+    answer:
+      total === 0
+        ? `Instant startup: no wait at all.`
+        : `Ready in ${span(total)}. The biggest chunk is ${biggest.name} (${biggestPct}% of the wait). Any traffic arriving during that time has to wait in a queue.`,
   };
 }
 
@@ -288,14 +317,18 @@ function permillion(v: Values): Result {
   const perHour = v.speed * 3600 * (v.busy / 100);
   const each = (hourly / perHour) * 1e6;
   const flatOut = (hourly / (v.speed * 3600)) * 1e6;
+  const mult = 100 / v.busy;
   return {
     rows: [
-      { label: 'Rent per hour', text: dollars(hourly) },
+      { label: 'Hourly GPU rent', text: `${dollars(hourly)}/hr` },
       { label: 'Tokens produced per hour', text: `${count(perHour / 1e6, 2)}M` },
-      { label: 'If it were busy all the time', text: `${dollars(flatOut)} per million`, bar: share(flatOut, each) },
-      { label: `Busy ${v.busy}% of the time`, text: `${dollars(each)} per million`, bar: 1, tone: 'pen' },
+      { label: 'If 100% busy (best case)', text: `${dollars(flatOut)} / 1M`, bar: share(flatOut, each) },
+      { label: `At ${v.busy}% busy (real cost)`, text: `${dollars(each)} / 1M`, bar: 1, tone: v.busy < 35 ? 'warn' : 'pen' },
     ],
-    answer: `The rent is fixed, so every idle minute raises the price of the tokens you did produce. At ${v.busy}% busy, a million tokens costs ${dollars(each)}.`,
+    answer:
+      v.busy >= 100
+        ? `Running flat out, every million tokens costs ${dollars(each)}.`
+        : `Rent stays ${dollars(hourly)}/hr even when GPUs sit idle. At ${v.busy}% busy, each million tokens costs ${count(mult, 1)} times more (${dollars(each)} instead of ${dollars(flatOut)}).`,
   };
 }
 
@@ -307,10 +340,10 @@ function failures(v: Values): Result {
   return {
     rows: [
       { label: 'GPU-hours per year', text: count(v.gpus * 24 * 365) },
-      { label: 'Failures to expect per year', text: count(yearly, yearly < 10 ? 1 : 0), tone: 'pen' },
-      { label: 'Typical time between them', text: span(gap * 3600) },
+      { label: 'Expected failures per year', text: count(yearly, yearly < 10 ? 1 : 0), tone: yearly >= 12 ? 'warn' : 'pen' },
+      { label: 'Average gap between failures', text: span(gap * 3600) },
     ],
-    answer: `At one failure per 50,000 GPU-hours, ${count(v.gpus)} GPUs lose one about every ${span(gap * 3600)}.`,
+    answer: `At 1 failure per 50,000 GPU-hours, a fleet of ${count(v.gpus)} GPUs loses one roughly every ${span(gap * 3600)}.`,
   };
 }
 

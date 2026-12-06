@@ -61,7 +61,7 @@ One key and one value per token, for every layer of the model. Keys and values: 
 
 <KvFig>
 
-**What goes through the model for each new token.** A sketch with a made-up sentence, to show the bookkeeping. Step through it both ways and watch the two totals drift apart.
+**Without a KV cache, every new word forces the model to re-read everything before it (red).** Click "Write the next token" a few times, then switch to "With the KV cache" to see how reusing saved keys and values (yellow) keeps work flat. Made-up example sentence.
 
 </KvFig>
 
@@ -79,7 +79,7 @@ I wrote the same text with GPT-2 on my laptop twice: once feeding only the newes
   ])}
 >
 
-**Measured.** Both versions wrote exactly the same text. The cache changes how long it takes and nothing else. My laptop was busy with other things during this run, so compare the two bars in each pair and do not read much into the absolute times.
+**Same exact output, dramatically less total time with the KV cache (blue).** The longer the answer, the wider the gap grows. Measured on GPT-2 small on my laptop CPU (compare each blue/grey pair rather than absolute seconds, since the laptop had background noise).
 
 </BarsFig>
 
@@ -95,7 +95,7 @@ Looking at single tokens makes the reason plain.
   ])}
 >
 
-**The same runs, one token at a time.** Each value is the middle of five neighbouring tokens, to smooth out the laptop's hiccups.
+**Without the cache, each new token takes longer than the last; with it (blue), per-token time stays nearly flat.** Measured on the same GPT-2 runs on my laptop (each bar is the median of five neighbouring tokens to smooth out hiccups).
 
 </BarsFig>
 
@@ -113,11 +113,11 @@ For every token, the model stores a key and a value at every layer. In GPT-2 sma
   calc="kvsize"
   inputs={[
     { id: 'model', label: 'Model', value: 2, options: KV_MODELS.map((m, i) => ({ label: `${m.name} (${m.layers} layers)`, value: i })) },
-    { id: 'context', label: 'Tokens in the conversation', min: 1000, max: 128000, step: 1000, value: 32000 },
-    { id: 'requests', label: 'Conversations at once', min: 1, max: 64, value: 8 },
+    { id: 'context', label: 'Conversation length', min: 1000, max: 128000, step: 1000, value: 32000, unit: ' tok' },
+    { id: 'requests', label: 'Users at once', min: 1, max: 64, value: 8 },
     {
       id: 'bits',
-      label: 'Bits per number',
+      label: 'Bits per cached number',
       value: 16,
       options: [
         { label: '16 bits', value: 16 },
@@ -127,7 +127,7 @@ For every token, the model stores a key and a value at every layer. In GPT-2 sma
   ]}
 >
 
-**The size of the cache.** The layer counts and widths are the real ones for these models. The two Llama models store narrower keys and values than you might expect, because several attention heads share each one.
+**With long chats or many users, the KV cache easily grows larger than the model itself.** Drag "Users at once" up and watch the bar turn red once it crosses a single 80 GB H100. Calculated from real model architectures (Llama 3 saves space by letting multiple attention heads share each key and value).
 
 </CalcFig>
 
@@ -152,7 +152,7 @@ There is one strict rule, and it follows from the observation above. A token's k
 
 <PrefixFig>
 
-**The same two requests, laid out two ways.** Yellow is what the second request can take from the cache. A made-up example, with one word per token.
+**Prefix caching only works when two requests start with the exact same tokens.** Put fixed instructions first (top) to reuse them in yellow; put changing user text first (bottom) and you throw away the whole cache. Made-up example (one word per token).
 
 </PrefixFig>
 

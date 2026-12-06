@@ -53,7 +53,7 @@ Here are the same two messages after two real templates have been at them.
 
 <TemplateFig>
 
-**From the tokenizers of two open models.** Yellow is what the template added. The bent arrows are line breaks, which are part of the format too.
+**The model never sees your JSON list, only one flat string.** Yellow marks the hidden tags and line breaks (`↵`) each model's chat template wraps around your messages. Generated directly from the real tokenizers of two open models.
 
 </TemplateFig>
 
@@ -139,7 +139,7 @@ So where are the weights? I counted GPT-2's.
   max={w.total}
 >
 
-**Worked out from GPT-2's published dimensions.** The parts add up to {count(w.total)} weights. The model itself, loaded and counted, reports {count(spec.target_params)}.
+**Most of a model's weights live inside its transformer blocks (especially the MLPs, in blue).** That is why speeding up matrix multiplication inside those blocks speeds up almost the whole model. Calculated from GPT-2 small's published dimensions ({count(w.total)} weights total, matching the {count(spec.target_params)} reported when loaded).
 
 </BarsFig>
 

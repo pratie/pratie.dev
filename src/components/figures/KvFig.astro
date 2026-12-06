@@ -14,12 +14,12 @@ const written = [' mat', ' and', ' looked', ' at', ' me', '.'];
     </div>
 
     <div class="sheet">
-      <p class="fig-label" data-doing aria-live="polite"></p>
+      <p class="fig-note" data-doing aria-live="polite"></p>
       <div class="toks row-of-tokens" data-tokens></div>
       <ul class="key">
-        <li><span class="tok again">ab</span> worked out again</li>
-        <li><span class="tok saved">ab</span> read from the cache</li>
-        <li><span class="tok fresh">ab</span> worked out for the first time</li>
+        <li><span class="tok again">ab</span> recomputed (wasted work)</li>
+        <li><span class="tok saved">ab</span> reused from KV cache</li>
+        <li><span class="tok fresh">ab</span> computed once</li>
       </ul>
     </div>
 
@@ -74,11 +74,12 @@ const written = [' mat', ' and', ' looked', ' at', ' me', '.'];
     list-style: none;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 1.2rem;
+    gap: 0.35rem 1.2rem;
     margin: 0.9rem 0 0;
     padding: 0.7rem 0 0;
     border-top: 1px dashed var(--rule);
-    font-size: 0.75rem;
+    font-family: var(--font-text);
+    font-size: 0.8125rem;
     color: var(--ink-2);
   }
 

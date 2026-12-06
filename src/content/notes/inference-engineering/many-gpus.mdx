@@ -15,6 +15,7 @@ book:
 ---
 
 import CalcFig from '../../../components/figures/CalcFig.astro';
+import ParallelFig from '../../../components/figures/ParallelFig.astro';
 import Pipeline from '../../../components/figures/Pipeline.astro';
 import { GPUS } from '../../../lib/calcs';
 
@@ -31,7 +32,7 @@ First, the count. The memory has to hold the weights and leave room for [the KV 
 <CalcFig
   calc="gpucount"
   inputs={[
-    { id: 'params', label: 'Model size, billions of parameters', min: 1, max: 1000, value: 671 },
+    { id: 'params', label: 'Model size (billions)', min: 1, max: 1000, value: 671 },
     {
       id: 'bits',
       label: 'Bits per weight',
@@ -42,12 +43,12 @@ First, the count. The memory has to hold the weights and leave room for [the KV 
         { label: '4 bits', value: 4 },
       ],
     },
-    { id: 'cache', label: 'Share of memory kept for the cache', min: 10, max: 80, step: 5, value: 50, unit: '%' },
-    { id: 'gpu', label: 'GPU', value: 3, options: GPUS.map((gpu, i) => ({ label: `${gpu.name}, ${gpu.vram} GB`, value: i })) },
+    { id: 'cache', label: 'Memory saved for KV cache', min: 10, max: 80, step: 5, value: 50, unit: '%' },
+    { id: 'gpu', label: 'GPU', value: 3, options: GPUS.map((gpu, i) => ({ label: `${gpu.name} (${gpu.vram} GB)`, value: i })) },
   ]}
 >
 
-**Counting GPUs.** The starting values are the book's example, a 671-billion-parameter model at 8 bits. GPUs are rented in ones, twos, fours and eights, so the answer rounds up.
+**Count both weights and KV cache room, then round up to 1, 2, 4 or 8 GPUs.** Starts on the book's DeepSeek example (671B parameters at 8 bits). Watch the bar turn red if you switch to smaller GPUs and cross past one 8-GPU node. Uses real GPU memory sizes from the book.
 
 </CalcFig>
 
@@ -62,6 +63,12 @@ So the moment a model is spread across GPUs, a new kind of waiting appears. Ever
 That gives one question to ask of any way of splitting a model. **How often do the GPUs have to talk to each other, and how much do they say each time?**
 
 ## Three ways to cut a model
+
+<ParallelFig>
+
+**Compare how 4 GPUs share the work under each split.** Click the three tabs to see which GPUs stay active (blue), which sit idle waiting (hatched), and how often they have to talk over the wire. Conceptual schematic.
+
+</ParallelFig>
 
 **By layer.** This is the obvious idea from the top of the page. The first GPU holds the early layers and the second holds the late ones. A token goes through all of the first GPU, is handed across, and goes through all of the second.
 

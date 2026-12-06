@@ -16,6 +16,7 @@ book:
 
 import BarsFig from '../../../components/figures/BarsFig.astro';
 import CalcFig from '../../../components/figures/CalcFig.astro';
+import RooflineFig from '../../../components/figures/RooflineFig.astro';
 import phases from '../../../data/bench/phases.json';
 import membw from '../../../data/bench/membw.json';
 import batching from '../../../data/bench/batching.json';
@@ -56,7 +57,7 @@ So a prompt of 256 tokens costs one pass. An answer of 256 tokens costs 256 pass
   ])}
 >
 
-**Measured, not estimated.** A 2017 MacBook Pro with two CPU cores and no GPU. Every bar shares one scale.
+**Writing takes far longer than reading the same number of tokens.** Reading happens in one big pass (grey), while writing takes one separate pass per token (blue). Measured on GPT-2 small on my laptop CPU; every bar shares one scale.
 
 </BarsFig>
 
@@ -105,7 +106,7 @@ I measured the first by adding up a very large array, which does almost no calcu
   ]}
 >
 
-**The ceiling is {membw.read_gbs} GB/s of memory reading divided by {membw.weights_gb} GB of weights.** If every token needs all the weights fetched once, the model cannot write faster than that.
+**Decode runs almost at the raw memory-reading speed limit.** Dividing memory speed ({membw.read_gbs} GB/s) by model size ({membw.weights_gb} GB) predicts a hard ceiling of {membw.ceiling_tps} tokens/s, and the measured speed lands right below it. Measured on my laptop CPU.
 
 </BarsFig>
 
@@ -116,7 +117,7 @@ The same sum works for datacenter hardware.
 <CalcFig
   calc="ceiling"
   inputs={[
-    { id: 'params', label: 'Model size, billions of parameters', min: 1, max: 400, value: 70 },
+    { id: 'params', label: 'Model size (billions)', min: 1, max: 400, value: 70 },
     {
       id: 'bits',
       label: 'Bits per weight',
@@ -127,11 +128,11 @@ The same sum works for datacenter hardware.
         { label: '4 bits', value: 4 },
       ],
     },
-    { id: 'gpu', label: 'GPU', value: 2, options: GPUS.map((gpu, i) => ({ label: `${gpu.name}, ${gpu.vram} GB`, value: i })) },
+    { id: 'gpu', label: 'GPU', value: 2, options: GPUS.map((gpu, i) => ({ label: `${gpu.name} (${gpu.vram} GB)`, value: i })) },
   ]}
 >
 
-**Will it fit, and how fast could one stream go?** Memory sizes and bandwidths are the ones in the book's tables. The speed is a ceiling for a single request. Real numbers are lower.
+**Smaller weights fit better and stream faster.** Drop "Bits per weight" from 16 to 8 to watch the model shrink in half and the top writing speed double. Uses real GPU specs from the book; the speed is a theoretical ceiling for one user.
 
 </CalcFig>
 
@@ -151,7 +152,7 @@ That is batching. I ran the same decode step for one request, then two at once, 
   ])}
 >
 
-**Measured on the same laptop.** Blue is what the machine produces in total. Grey is what any one person receives.
+**Batching lifts total output (blue) while slightly slowing each person's stream (grey).** Notice how total speed climbs up to {best.batch} requests, then drops once the chip runs out of spare compute. Measured on GPT-2 small on my laptop CPU.
 
 </BarsFig>
 
@@ -175,23 +176,17 @@ So what does a pass through a language model need? Here is the roughest version 
 - Thirty-two people decoding together is 32 tokens per pass. It needs about 32.
 - Prefill of a 2,000-token prompt needs about 2,000.
 
-<CalcFig
-  calc="balance"
-  inputs={[
-    { id: 'gpu', label: 'GPU', value: 1, options: GPUS.map((gpu, i) => ({ label: gpu.name, value: i })) },
-    { id: 'tokens', label: 'Tokens going through in one pass', min: 1, max: 2000, value: 1 },
-  ]}
->
+<RooflineFig>
 
-**One pass, held against both limits.** A rough model, at 16 bits per weight, that only counts multiplying by the weights. The compute figures are the ones in the book's tables. It starts at 1 token, which is decode for a single user. Drag it upward.
+**The roofline chart: memory-bound on the slope, compute-bound on the flat roof.** Click the three buttons at the top (or drag the slider) to watch the blue dot climb from 1 user decoding at the bottom left, past the knee, onto the flat compute ceiling during prefill. Rough 16-bit model using real GPU specs from the book.
 
-</CalcFig>
+</RooflineFig>
 
-That is this whole chapter in one figure. Writing for one user keeps a third of one percent of the chip's arithmetic busy. Reading a long prompt uses all of it. And the two limits meet at a few hundred tokens per pass, which is why adding a few dozen requests to a batch is nearly free and adding thousands is not.
+That is this whole chapter in one picture. Writing for one user keeps a third of one percent of the chip's arithmetic busy. Reading a long prompt uses all of it. And the two limits meet at the knee (a few hundred tokens per pass), which is why adding a few dozen requests to a batch is nearly free and adding thousands is not.
 
 Real passes are messier than my sum. The book works a proper example for attention alone, counting every read, every write and every operation over a 4,096-token text, and arrives at 62 operations per byte against the H100's 295. That is a different number from mine and the same verdict: decode is memory bound. It also says, fairly, that this is an exercise for building intuition and not something inference engineers do every day.
 
-The usual picture for all this is called a **roofline** chart: a sloping line where memory is the limit, meeting a flat line where compute is. The calculator above is that chart without the drawing.
+The diagram above is called a **roofline** chart because of its shape: a sloping wall where memory speed is the limit, meeting a flat roof where compute is.
 
 Does the sum hold on my laptop? In its best run it did {count(compute.matmul_gflops)} billion operations a second on a large matrix multiplication, and earlier I measured it fetching {membw.read_gbs} GB a second. That is {count(laptopRatio)} operations per byte. GPT-2 is stored in 32-bit numbers, four bytes a weight, so each token in a pass needs half an operation per byte. The two limits should meet at about {count(laptopMeet)} requests per pass.
 

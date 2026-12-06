@@ -13,7 +13,7 @@ book:
 ---
 
 import BarsFig from '../../../components/figures/BarsFig.astro';
-import CalcFig from '../../../components/figures/CalcFig.astro';
+import LatencyFig from '../../../components/figures/LatencyFig.astro';
 import ttft from '../../../data/bench/ttft.json';
 import batching from '../../../data/bench/batching.json';
 import load from '../../../data/bench/percentiles.json';
@@ -36,19 +36,11 @@ The second is how quickly the rest of the answer follows. That is **tokens per s
 
 These two map directly onto the two phases you will meet in [the next chapter](/inference-engineering/prefill-and-decode). TTFT is mostly the model reading your prompt. TPS is the model writing its answer.
 
-<CalcFig
-  calc="latency"
-  inputs={[
-    { id: 'overhead', label: 'Network and queue', min: 0, max: 2000, step: 10, value: 80, unit: ' ms' },
-    { id: 'ttft', label: 'Time to first token', min: 20, max: 3000, step: 10, value: 400, unit: ' ms' },
-    { id: 'tps', label: 'Tokens per second', min: 5, max: 300, step: 5, value: 60 },
-    { id: 'tokens', label: 'Length of the answer', min: 10, max: 2000, step: 10, value: 300, unit: ' tokens' },
-  ]}
->
+<LatencyFig>
 
-**What one request is made of.** Made-up numbers to play with. Shorten the answer to 20 tokens and see which part dominates. Then make it 2,000.
+**Short replies are mostly waiting for the first word; long replies are mostly writing.** Click the three workload buttons at the top to see how yellow (reading) and blue (writing) trade places. Made-up example timings.
 
-</CalcFig>
+</LatencyFig>
 
 The figure is one sum, and it is worth knowing by heart. The whole wait is the time to the first token, plus one gap between tokens for every token after the first.
 
@@ -80,7 +72,7 @@ TTFT is not a property of the model alone. A longer prompt takes longer to read.
   rows={ttft.map((t) => ({ label: `${count(t.prompt)}-token prompt`, value: t.ttft_ms, text: span(t.ttft_ms / 1000) }))}
 >
 
-**Measured on a 2017 MacBook Pro, CPU only.** A GPU would be hundreds of times faster. The shape is the same.
+**Longer prompts make you wait longer for the very first word.** Because the model reads your whole prompt before writing token 1, TTFT grows with prompt length. Measured on GPT-2 small on my laptop CPU (a GPU is hundreds of times faster, with the same shape).
 
 </BarsFig>
 
@@ -93,17 +85,17 @@ Here is an experiment that makes the point better than a definition would.
 I sent {load.requests} requests of mixed lengths through GPT-2 and timed each one. Then I let them arrive at random moments at a single worker that was busy about {count(load.busy * 100)}% of the time, and worked out how long each waited in line plus how long it took to compute.
 
 <BarsFig
-  label={`End-to-end time for ${load.requests} requests, one worker`}
+  label={`End-to-end wait across ${load.requests} requests on one server`}
   rows={[
-    { label: 'Average', value: load.mean, text: span(load.mean / 1000) },
-    { label: 'P50: half are faster than this', value: load.p50, text: span(load.p50 / 1000), tone: 'pen' },
+    { label: 'Average (pulled up by outliers)', value: load.mean, text: span(load.mean / 1000) },
+    { label: 'P50: typical (half are faster)', value: load.p50, text: span(load.p50 / 1000), tone: 'pen' },
     { label: 'P90: 1 in 10 is slower', value: load.p90, text: span(load.p90 / 1000) },
     { label: 'P95: 1 in 20 is slower', value: load.p95, text: span(load.p95 / 1000) },
     { label: 'P99: 1 in 100 is slower', value: load.p99, text: span(load.p99 / 1000), tone: 'warn' },
   ]}
 >
 
-**Real compute times, replayed through one queue.** Each request's compute time was measured on my laptop. The arrival times are random, and the waiting follows from the two.
+**Averages hide the worst waits.** Half of all users finish in {span(load.p50 / 1000)} (blue), while the unlucky 1% wait {span(load.p99 / 1000)} (red) because they get stuck behind long requests. Real GPT-2 compute times from my laptop, replayed through one queue with random arrival times.
 
 </BarsFig>
 

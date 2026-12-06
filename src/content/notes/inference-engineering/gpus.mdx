@@ -15,9 +15,9 @@ book:
 ---
 
 import BarsFig from '../../../components/figures/BarsFig.astro';
-import CalcFig from '../../../components/figures/CalcFig.astro';
+import FitFig from '../../../components/figures/FitFig.astro';
 import membw from '../../../data/bench/membw.json';
-import { count, GPUS } from '../../../lib/calcs';
+import { count } from '../../../lib/calcs';
 
 The last chapter ended with two limits: how fast a chip can calculate, and how fast it can fetch. So the next step is to look at the chips, and that means running into a wall of names. H100. L40. B200. Hopper. Blackwell. MIG. NVLink.
 
@@ -60,27 +60,11 @@ Here are four GPUs you will hear about, with the numbers from the book's tables.
 
 Look at the H100 and the H200. Same compute. The H200 has more memory and moves it faster. From the last chapter you can predict what that buys: it reads a prompt no quicker, and it writes the answer faster.
 
-<CalcFig
-  calc="ceiling"
-  inputs={[
-    { id: 'params', label: 'Model size, billions of parameters', min: 1, max: 400, value: 8 },
-    {
-      id: 'bits',
-      label: 'Bits per weight',
-      value: 16,
-      options: [
-        { label: '16 bits', value: 16 },
-        { label: '8 bits', value: 8 },
-        { label: '4 bits', value: 4 },
-      ],
-    },
-    { id: 'gpu', label: 'GPU', value: 0, options: GPUS.map((gpu, i) => ({ label: `${gpu.name}, ${gpu.vram} GB`, value: i })) },
-  ]}
->
+<FitFig>
 
-**Does it fit, and what is the ceiling?** The same calculator as the last chapter, starting from a small model on the smallest GPU. Move the model size up until it stops fitting, then change the GPU.
+**Check how a model fills a GPU's memory tank.** Blue is the model's weights, yellow is the room left for the KV cache, and red means it overflows. Slide the model size up until it breaks, then switch to 8-bit or a bigger GPU. Uses real GPU specs from the book.
 
-</CalcFig>
+</FitFig>
 
 ## Decoding the names
 
@@ -121,7 +105,7 @@ What matters is how fast those wires are compared with the memory inside a singl
   ]}
 >
 
-**Each step outward is much slower.** The first four are from the book's figures, with network speeds converted from gigabits to gigabytes. The last is what I measured in the previous chapter.
+**Every step away from the chip slows data down dramatically.** Inside one GPU (blue), data moves nearly four times faster than between GPUs in the same box, and dozens of times faster than across machines. First four rows from the book's specs (converted from gigabits to gigabytes); last row measured on my laptop.
 
 </BarsFig>
 

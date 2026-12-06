@@ -1,0 +1,265 @@
+---
+// A single request shown as a proportional left-to-right timeline: network, prefill, then decode.
+import Figure from './Figure.astro';
+
+const uid = crypto.randomUUID().slice(0, 8);
+const presets = [
+  { label: 'Short chat (25 tok)', overhead: 80, ttft: 450, tps: 60, tokens: 25 },
+  { label: 'Normal reply (300 tok)', overhead: 80, ttft: 400, tps: 60, tokens: 300 },
+  { label: 'Long report (1,500 tok)', overhead: 80, ttft: 600, tps: 60, tokens: 1500 },
+];
+const start = presets[1];
+---
+
+<Figure interactive>
+  <fig-latency>
+    <div class="fig-controls" role="group" aria-label="Example workloads">
+      {
+        presets.map((p, i) => (
+          <button
+            class="btn"
+            type="button"
+            data-preset={JSON.stringify(p)}
+            aria-pressed={i === 1 ? 'true' : 'false'}
+          >
+            {p.label}
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="knobs">
+      <div class="slider">
+        <label for={`ttft-${uid}`}>First-word wait (prefill)</label>
+        <input id={`ttft-${uid}`} type="range" min="50" max="3000" step="50" value={start.ttft} data-in="ttft" />
+        <output for={`ttft-${uid}`} data-out="ttft">400 ms</output>
+      </div>
+      <div class="slider">
+        <label for={`tps-${uid}`}>Writing speed (decode)</label>
+        <input id={`tps-${uid}`} type="range" min="10" max="200" step="5" value={start.tps} data-in="tps" />
+        <output for={`tps-${uid}`} data-out="tps">60 tok/s</output>
+      </div>
+      <div class="slider">
+        <label for={`tok-${uid}`}>Answer length</label>
+        <input id={`tok-${uid}`} type="range" min="10" max="2000" step="10" value={start.tokens} data-in="tokens" />
+        <output for={`tok-${uid}`} data-out="tokens">300 tokens</output>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <p class="fig-label">Timeline of one request, from pressing Enter to the last word</p>
+      <div class="strip" data-strip>
+        <span class="seg net" data-seg="net" style="flex-grow: 80"></span>
+        <span class="seg pre" data-seg="pre" style="flex-grow: 400"></span>
+        <span class="seg dec" data-seg="dec" style="flex-grow: 5000"></span>
+      </div>
+      <div class="legend">
+        <span class="item"><i class="swatch net"></i>Network <b data-t="net">80 ms</b></span>
+        <span class="item"><i class="swatch pre"></i>Reading prompt <b data-t="pre">400 ms</b></span>
+        <span class="item"><i class="swatch dec"></i>Writing answer <b data-t="dec">5.0 s</b></span>
+      </div>
+      <div class="milestones">
+        <div>
+          <span class="m-label">First word appears (TTFT)</span>
+          <strong class="m-val" data-ttft-total>480 ms</strong>
+        </div>
+        <div>
+          <span class="m-label">Whole answer done</span>
+          <strong class="m-val pen" data-total>5.5 s</strong>
+        </div>
+      </div>
+      <p class="fig-note-sub" data-answer aria-live="polite">
+        The user sees the first word after 480 ms and the last after 5.5 s. Writing takes 91% of the total time.
+      </p>
+    </div>
+  </fig-latency>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-latency {
+    display: block;
+  }
+
+  fig-latency > * + * {
+    margin-top: 1rem;
+  }
+
+  .knobs {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .slider {
+    grid-template-columns: minmax(6.5rem, 12.5rem) minmax(4rem, 1fr) 5.25rem;
+  }
+
+  .slider label {
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+
+  .slider output {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .strip {
+    display: flex;
+    gap: 2px;
+    height: 1.8rem;
+    margin-top: 0.65rem;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .seg {
+    min-width: 4px;
+    border-radius: 2px;
+    transition: flex-grow 0.35s var(--ease);
+  }
+
+  .seg.net,
+  .swatch.net {
+    background: var(--rule);
+  }
+
+  .seg.pre,
+  .swatch.pre {
+    background: var(--mark-ground);
+  }
+
+  .seg.dec,
+  .swatch.dec {
+    background: var(--pen);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin-top: 0.65rem;
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  .item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .item b {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--ink);
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+  }
+
+  .milestones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  .m-label {
+    display: block;
+    font-family: var(--font-text);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .m-val {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .m-val.pen {
+    color: var(--pen);
+  }
+</style>
+
+<script>
+  import { count, span } from '../../lib/calcs';
+
+  class FigLatency extends HTMLElement {
+    overhead = 80;
+
+    connectedCallback() {
+      this.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const p = JSON.parse(btn.dataset.preset ?? '{}');
+          this.overhead = p.overhead ?? 80;
+          this.setInput('ttft', p.ttft);
+          this.setInput('tps', p.tps);
+          this.setInput('tokens', p.tokens);
+          this.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          this.draw();
+        }),
+      );
+      this.querySelectorAll('[data-in]').forEach((input) =>
+        input.addEventListener('input', () => {
+          this.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+          this.draw();
+        }),
+      );
+      this.draw();
+    }
+
+    setInput(name: string, val: number) {
+      const el = this.querySelector<HTMLInputElement>(`[data-in="${name}"]`);
+      if (el) el.value = String(val);
+    }
+
+    val(name: string) {
+      return Number(this.querySelector<HTMLInputElement>(`[data-in="${name}"]`)!.value);
+    }
+
+    draw() {
+      const net = this.overhead / 1000;
+      const pre = this.val('ttft') / 1000;
+      const tps = this.val('tps');
+      const tokens = this.val('tokens');
+      const dec = tokens / tps;
+      const total = net + pre + dec;
+
+      this.querySelector('[data-out="ttft"]')!.textContent = span(pre);
+      this.querySelector('[data-out="tps"]')!.textContent = `${count(tps)} tok/s`;
+      this.querySelector('[data-out="tokens"]')!.textContent = `${count(tokens)} tokens`;
+
+      (this.querySelector('[data-seg="net"]') as HTMLElement).style.flexGrow = String(Math.max(0.01, net));
+      (this.querySelector('[data-seg="pre"]') as HTMLElement).style.flexGrow = String(Math.max(0.01, pre));
+      (this.querySelector('[data-seg="dec"]') as HTMLElement).style.flexGrow = String(Math.max(0.01, dec));
+
+      this.querySelector('[data-t="net"]')!.textContent = span(net);
+      this.querySelector('[data-t="pre"]')!.textContent = span(pre);
+      this.querySelector('[data-t="dec"]')!.textContent = span(dec);
+
+      this.querySelector('[data-ttft-total]')!.textContent = span(net + pre);
+      this.querySelector('[data-total]')!.textContent = span(total);
+
+      const prePct = Math.round(((net + pre) / total) * 100);
+      const decPct = 100 - prePct;
+      this.querySelector('[data-answer]')!.textContent =
+        prePct >= 50
+          ? `Because the answer is short, ${prePct}% of the wait happens before the very first word appears. Making prefill faster matters most here.`
+          : `The first word arrives at ${span(net + pre)}, and writing the rest takes ${decPct}% of the total wait (${span(total)}). Writing speed dominates here.`;
+    }
+  }
+
+  customElements.define('fig-latency', FigLatency);
+</script>

@@ -7,9 +7,9 @@ const uid = crypto.randomUUID().slice(0, 8);
 const start = { cold: 120, min: 2, delay: 60 };
 const first = simulate(start);
 const rows = [
-  { id: 'arriving', label: 'Requests arriving' },
-  { id: 'ready', label: 'Replicas serving' },
-  { id: 'waiting', label: 'Requests waiting' },
+  { id: 'arriving', label: '1. Traffic coming in', tone: '' },
+  { id: 'ready', label: '2. Replicas ready to serve', tone: 'pen' },
+  { id: 'waiting', label: '3. Requests stuck in queue', tone: 'warn' },
 ];
 ---
 
@@ -17,17 +17,17 @@ const rows = [
   <fig-scale>
     <div class="knobs">
       <div class="slider">
-        <label for={`cold-${uid}`}>Cold start</label>
+        <label for={`cold-${uid}`}>Cold start time</label>
         <input id={`cold-${uid}`} type="range" min="0" max="300" step="10" value={start.cold} data-in="cold" />
         <output for={`cold-${uid}`} data-out="cold">{start.cold} s</output>
       </div>
       <div class="slider">
-        <label for={`min-${uid}`}>Always running</label>
+        <label for={`min-${uid}`}>Minimum replicas always on</label>
         <input id={`min-${uid}`} type="range" min="1" max="8" step="1" value={start.min} data-in="min" />
         <output for={`min-${uid}`} data-out="min">{start.min}</output>
       </div>
       <div class="slider">
-        <label for={`delay-${uid}`}>Scale-down delay</label>
+        <label for={`delay-${uid}`}>Wait before scaling down</label>
         <input id={`delay-${uid}`} type="range" min="0" max="300" step="10" value={start.delay} data-in="delay" />
         <output for={`delay-${uid}`} data-out="delay">{start.delay} s</output>
       </div>
@@ -37,14 +37,23 @@ const rows = [
       {
         rows.map((row) => (
           <div class="lane">
-            <span class="head">{row.label}</span>
-            <div class="ticks" data-lane={row.id}>
-              {Array.from({ length: STEPS }, () => <span class:list={['tick', { warn: row.id === 'waiting' }]} />)}
+            <div class="lane-head">
+              <span class="head">{row.label}</span>
+              <span class:list={['peak', row.tone && `is-${row.tone}`]} data-peak={row.id} />
+            </div>
+            <div class="bars-strip" data-lane={row.id}>
+              {Array.from({ length: STEPS }, () => (
+                <span class:list={['col-bar', row.tone && `is-${row.tone}`]} />
+              ))}
             </div>
           </div>
         ))
       }
-      <p class="axis"><span>start</span><span>eight minutes, left to right</span><span>end</span></p>
+      <p class="axis">
+        <span>0 min</span>
+        <span>← traffic jumps 5× here →</span>
+        <span>8 min</span>
+      </p>
     </div>
 
     <div class="sheet">
@@ -68,39 +77,83 @@ const rows = [
 
   .knobs {
     display: grid;
-    gap: 0.3rem;
+    gap: 0.45rem;
   }
 
   .slider {
-    grid-template-columns: minmax(6.5rem, 11rem) minmax(4rem, 1fr) 3.5rem;
+    grid-template-columns: minmax(6.5rem, 13rem) minmax(4rem, 1fr) 3.75rem;
+  }
+
+  .slider label {
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+
+  .slider output {
+    font-weight: 700;
   }
 
   .lane + .lane {
-    margin-top: 0.7rem;
+    margin-top: 0.85rem;
+  }
+
+  .lane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.3rem;
   }
 
   .head {
-    display: block;
-    margin-bottom: 0.25rem;
-    color: var(--ink-2);
-    font-size: 0.75rem;
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--ink);
   }
 
-  .ticks {
+  .peak {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .peak.is-pen {
+    color: var(--pen);
+  }
+
+  .peak.is-warn {
+    color: var(--warn);
+    font-weight: 700;
+  }
+
+  .bars-strip {
     display: grid;
     grid-template-columns: repeat(48, minmax(0, 1fr));
+    align-items: end;
     gap: 1px;
+    height: 2.35rem;
+    padding-top: 2px;
+    border-bottom: 1px solid var(--rule);
+    background: color-mix(in oklab, var(--field) 55%, transparent);
   }
 
-  .tick {
+  .col-bar {
     display: block;
-    height: 1.2rem;
-    border-radius: 1px;
-    background: color-mix(in oklab, var(--pen) calc(var(--heat, 0) * 100%), var(--field));
+    height: 100%;
+    border-radius: 1px 1px 0 0;
+    background: var(--ink-2);
+    transform-origin: bottom center;
+    transform: scaleY(var(--h, 0));
+    transition: transform 0.25s var(--ease);
   }
 
-  .tick.warn {
-    background: color-mix(in oklab, var(--warn) calc(var(--heat, 0) * 100%), var(--field));
+  .col-bar.is-pen {
+    background: var(--pen);
+  }
+
+  .col-bar.is-warn {
+    background: var(--warn);
   }
 
   .axis {
@@ -115,10 +168,11 @@ const rows = [
     margin: 0.9rem 0 0;
     padding-top: 0.75rem;
     border-top: 1px dashed var(--rule);
-    min-height: 4.4em;
+    min-height: 3.6em;
     font-family: var(--font-text);
     font-size: 0.9375rem;
     line-height: 1.5;
+    color: var(--ink);
   }
 </style>
 
@@ -138,8 +192,9 @@ const rows = [
     }
 
     lane(name: keyof SimStep, steps: SimStep[], full: number) {
-      this.querySelectorAll<HTMLElement>(`[data-lane="${name}"] .tick`).forEach((tick, i) => {
-        tick.style.setProperty('--heat', String(Math.min(1, steps[i][name] / full)));
+      this.querySelectorAll<HTMLElement>(`[data-lane="${name}"] .col-bar`).forEach((bar, i) => {
+        const ratio = full > 0 ? Math.min(1, steps[i][name] / full) : 0;
+        bar.style.setProperty('--h', ratio > 0 ? String(Math.max(ratio, 0.06)) : '0');
       });
     }
 
@@ -150,9 +205,15 @@ const rows = [
       this.querySelector('[data-out="delay"]')!.textContent = `${input.delay} s`;
 
       const result = simulate(input);
+      const maxReady = Math.max(...result.steps.map((s) => s.ready));
       this.lane('arriving', result.steps, SPIKE.busy);
       this.lane('ready', result.steps, 12);
       this.lane('waiting', result.steps, Math.max(result.peakWaiting, 60));
+
+      this.querySelector('[data-peak="arriving"]')!.textContent = `${SPIKE.quiet} → ${SPIKE.busy} req/10s`;
+      this.querySelector('[data-peak="ready"]')!.textContent = `${input.min} → ${maxReady} replicas`;
+      this.querySelector('[data-peak="waiting"]')!.textContent =
+        result.peakWaiting === 0 ? 'no queue' : `peak: ${result.peakWaiting} waiting`;
 
       const bar = (label: string, text: string, value: number, tone: string) =>
         h(
@@ -163,17 +224,17 @@ const rows = [
           h('span', { class: 'val' }, text),
         );
       this.querySelector('[data-score]')!.replaceChildren(
-        bar('Longest wait in the queue', span(result.worstWait), result.worstWait / 300, result.worstWait > 30 ? 'is-warn' : ''),
-        bar('Replica time paid for', span(result.paid), result.paid / (12 * 480), ''),
-        bar('Of which idle', span(result.idle), result.idle / (12 * 480), ''),
+        bar('Longest wait in queue', span(result.worstWait), result.worstWait / 300, result.worstWait > 30 ? 'is-warn' : ''),
+        bar('Total replica time paid for', span(result.paid), result.paid / (12 * 480), ''),
+        bar('Wasted on idle replicas', span(result.idle), result.idle / (12 * 480), ''),
       );
 
       this.querySelector('[data-verdict]')!.textContent =
         result.worstWait === 0
-          ? `Nobody waits. The price is ${span(result.idle)} of replica time that did no work.`
+          ? `Nobody waits at all, because enough replicas are already running. The trade-off: ${span(result.idle)} of GPU time sits idle.`
           : result.worstWait <= 30
-            ? `The spike is absorbed almost at once: the longest wait is ${span(result.worstWait)}.`
-            : `When traffic jumps, new replicas take ${span(input.cold)} to arrive. Until then ${result.peakWaiting} requests pile up and the unluckiest one waits ${span(result.worstWait)}.`;
+            ? `New replicas arrive fast enough to absorb the spike smoothly. The longest wait is only ${span(result.worstWait)}.`
+            : `New replicas take ${span(input.cold)} to boot. Before they arrive, ${result.peakWaiting} requests pile up in the red lane and the unluckiest user waits ${span(result.worstWait)}.`;
     }
   }
 

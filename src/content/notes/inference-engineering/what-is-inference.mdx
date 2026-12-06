@@ -48,14 +48,12 @@ Now forty people ask at the same moment.
   calc="crowd"
   inputs={[
     { id: 'people', label: 'People asking at once', min: 1, max: 200, value: 40 },
-    { id: 'tokens', label: 'Length of an answer', min: 50, max: 1000, step: 50, value: 300, unit: ' tokens' },
-    { id: 'speed', label: 'Speed for one request', min: 10, max: 200, step: 5, value: 50, unit: ' tok/s' },
-    { id: 'together', label: 'Requests run together', min: 1, max: 32, value: 8 },
-    { id: 'kept', label: 'Speed each one keeps', min: 50, max: 100, step: 5, value: 70, unit: '%' },
+    { id: 'together', label: 'Requests handled together', min: 1, max: 32, value: 8 },
+    { id: 'tokens', label: 'Answer length', min: 50, max: 1000, step: 50, value: 300, unit: ' tokens' },
   ]}
 >
 
-**One GPU and a crowd.** These are round numbers I made up, so change them. Set "Requests run together" to 1 to see what happens when the GPU takes people one at a time.
+**Serving a crowd one at a time creates a huge queue.** Drag "Requests handled together" down to 1 to see the wait explode, then raise it to see how batching shrinks the line at a small cost to each reply. Example numbers (assuming 50 tokens/s for a single user).
 
 </CalcFig>
 
@@ -92,7 +90,7 @@ The book sorts all of this into three layers, and it is a useful way to hold the
   bottom="the GPUs"
 >
 
-**The three layers of an inference system**, as the book divides them.
+**The three layers of an inference system, from your app down to the GPUs.** Each chapter in this series fits into one of these layers, following the book's map.
 
 </LayersFig>
 

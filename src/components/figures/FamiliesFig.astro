@@ -1,0 +1,206 @@
+---
+// The two families of generative models: token writers (one piece per pass) vs denoisers (whole output refined per step).
+import Figure from './Figure.astro';
+---
+
+<Figure>
+  <div class="families">
+    <div class="sheet fam">
+      <div class="fam-head">
+        <strong>1. Token writers</strong>
+        <span class="tag mem">Memory-bound</span>
+      </div>
+      <p class="sub">LLMs, vision-language, speech</p>
+      <div class="steps" aria-label="Builds one token per pass">
+        <div class="step-line">
+          <span class="step-num">Pass 1</span>
+          <span class="tok c0">The</span>
+          <span class="tok fresh">cat</span>
+        </div>
+        <div class="step-line">
+          <span class="step-num">Pass 2</span>
+          <span class="tok saved">The</span>
+          <span class="tok saved">cat</span>
+          <span class="tok fresh">sat</span>
+        </div>
+        <div class="step-line">
+          <span class="step-num">Pass 3</span>
+          <span class="tok saved">The</span>
+          <span class="tok saved">cat</span>
+          <span class="tok saved">sat</span>
+          <span class="tok fresh">down</span>
+        </div>
+      </div>
+      <p class="fig-note-sub">
+        Adds <strong>one piece per pass</strong>. Spends most of its time hauling weights from memory, so KV caching, quantization and speculation help most.
+      </p>
+    </div>
+
+    <div class="sheet fam">
+      <div class="fam-head">
+        <strong>2. Denoisers</strong>
+        <span class="tag comp">Compute-bound</span>
+      </div>
+      <p class="sub">Image and video generators</p>
+      <div class="frames" aria-label="Refines the whole picture across steps">
+        <div class="frame">
+          <span class="box f1" aria-hidden="true"></span>
+          <span>Step 1<br /><small>noise</small></span>
+        </div>
+        <span class="arr" aria-hidden="true">→</span>
+        <div class="frame">
+          <span class="box f2" aria-hidden="true"></span>
+          <span>Step 15<br /><small>layout</small></span>
+        </div>
+        <span class="arr" aria-hidden="true">→</span>
+        <div class="frame">
+          <span class="box f3" aria-hidden="true"></span>
+          <span>Step 35<br /><small>details</small></span>
+        </div>
+        <span class="arr" aria-hidden="true">→</span>
+        <div class="frame">
+          <span class="box f4" aria-hidden="true"></span>
+          <span>Step 50<br /><small>crisp</small></span>
+        </div>
+      </div>
+      <p class="fig-note-sub">
+        Updates the <strong>whole image every pass</strong>. Limited by raw math power, so speed comes from taking fewer steps or skipping extra passes.
+      </p>
+    </div>
+  </div>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  .families {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .fam-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .fam-head strong {
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .sub {
+    margin: 0.15rem 0 0.7rem;
+    font-family: var(--font-text);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .tag {
+    font-size: 0.75rem;
+    padding: 0.1em 0.45em;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+  }
+
+  .tag.mem {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+    color: var(--ink);
+  }
+
+  .tag.comp {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+    color: var(--pen);
+  }
+
+  .steps {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .step-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .step-num {
+    min-width: 3.8rem;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .tok.saved {
+    background: var(--mark-wash);
+    box-shadow: inset 0 0 0 1px var(--mark);
+  }
+
+  .tok.fresh {
+    background: var(--pen-wash);
+    box-shadow: inset 0 0 0 1px var(--pen);
+    color: var(--pen);
+    font-weight: 700;
+  }
+
+  .frames {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .frame {
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .frame small {
+    color: var(--ink-2);
+    font-family: var(--font-text);
+  }
+
+  .box {
+    display: block;
+    width: 3.1rem;
+    height: 2.3rem;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+  }
+
+  .box.f1 {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 3px,
+      color-mix(in oklab, var(--ink) 16%, transparent) 3px 4px
+    );
+  }
+
+  .box.f2 {
+    background: color-mix(in oklab, var(--pen) 14%, var(--field));
+    border-color: var(--ink-2);
+  }
+
+  .box.f3 {
+    background: color-mix(in oklab, var(--pen) 32%, var(--paper));
+    border-color: var(--pen);
+  }
+
+  .box.f4 {
+    background: var(--pen);
+    border-color: var(--pen);
+  }
+
+  .arr {
+    color: var(--ink-2);
+    margin-bottom: 1.5rem;
+  }
+</style>

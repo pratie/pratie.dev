@@ -14,6 +14,7 @@ book:
     what: Cold starts, routing and queues, scaling to zero, and scaling the parts of a pipeline separately.
 ---
 
+import BatchFig from '../../../components/figures/BatchFig.astro';
 import CalcFig from '../../../components/figures/CalcFig.astro';
 import ScaleFig from '../../../components/figures/ScaleFig.astro';
 
@@ -71,6 +72,12 @@ That last one deserves a closer look.
 
 Every modern engine does the third. The setting that remains is how crowded you let the walkway get, and that is the trade between throughput and each person's speed again. The autoscaler's "requests per replica" should match it. When every replica is full, it is time to add one.
 
+<BatchFig>
+
+**Why every modern inference engine uses continuous batching.** Toggle between the two modes to see how waiting for the slowest request leaves hatched wasted slots on the GPU, while continuous batching refills each slot the instant a request finishes. Made-up example.
+
+</BatchFig>
+
 ## The number that decides everything
 
 Here is the catch with adding a replica. It is not instant. The delay is called a **cold start**, and it has four parts.
@@ -78,15 +85,15 @@ Here is the catch with adding a replica. It is not instant. The delay is called 
 <CalcFig
   calc="coldstart"
   inputs={[
-    { id: 'machine', label: 'Getting a machine', min: 0, max: 600, step: 10, value: 60, unit: ' s' },
-    { id: 'image', label: 'Size of the image', min: 1, max: 60, value: 12, unit: ' GB' },
-    { id: 'weights', label: 'Size of the weights', min: 1, max: 700, value: 140, unit: ' GB' },
+    { id: 'machine', label: 'Waiting for a machine', min: 0, max: 600, step: 10, value: 60, unit: ' s' },
+    { id: 'image', label: 'Container size', min: 1, max: 60, value: 12, unit: ' GB' },
+    { id: 'weights', label: 'Model weights', min: 1, max: 700, value: 140, unit: ' GB' },
     { id: 'speed', label: 'Download speed', min: 50, max: 5000, step: 50, value: 1000, unit: ' MB/s' },
-    { id: 'engine', label: 'Starting the engine', min: 0, max: 600, step: 5, value: 45, unit: ' s' },
+    { id: 'engine', label: 'Engine warmup', min: 0, max: 600, step: 5, value: 45, unit: ' s' },
   ]}
 >
 
-**What a cold start is made of.** Invented but plausible numbers. Drop the download speed to 100 MB/s, about what you might get pulling weights from across the internet.
+**Downloading huge model weights is usually the slowest part of booting a new GPU.** Drop "Download speed" to 100 MB/s (like pulling over the open internet) to watch the red bar blow past twenty minutes. Plausible example numbers.
 
 </CalcFig>
 
@@ -100,13 +107,13 @@ Why does this matter so much? Try it.
 
 <ScaleFig>
 
-**A traffic spike meets an autoscaler.** A simple simulation, not a measurement. Traffic jumps to five times its level for a few minutes. Each column is ten seconds. Darker means more.
+**Slow cold starts create a traffic jam (red) every time demand spikes.** Drag "Cold start time" down toward 0 to watch the red queue vanish, or raise "Minimum replicas always on" to eliminate the queue by paying for extra idle GPUs. Simple 8-minute simulation (each bar is 10 seconds).
 
 </ScaleFig>
 
 Start by moving only the cold start slider. With a short cold start, the spike barely registers. With a long one, requests pile up for minutes.
 
-Now put the cold start back up to a few minutes and raise "Always running" instead. The queue disappears, and you are paying for replicas that do nothing most of the time.
+Now put the cold start back up to a few minutes and raise "Minimum replicas always on" instead. The queue disappears, and you are paying for replicas that do nothing most of the time.
 
 That is the real relationship. Slow cold starts force you to keep spare capacity running, just in case. Fast cold starts let you run lean and trust that help will arrive in time. The book puts it this way: if you cannot start replicas quickly, you cannot scale down with confidence.
 

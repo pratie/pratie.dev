@@ -46,11 +46,11 @@ const rows = ['Reading: fetching the weights', 'Reading: arithmetic', 'Writing: 
     </div>
 
     <div class="sheet">
-      <p class="fig-label" data-doing aria-live="polite">{doing(prompt, answer, 0)}</p>
+      <p class="fig-note" data-doing aria-live="polite">{doing(prompt, answer, 0)}</p>
       <div class="toks line" data-tokens>{PROMPT.slice(0, prompt).map((t) => <Tok t={t} />)}</div>
       <ul class="key">
-        <li><span class="tok fresh">ab</span> went through the model in this pass</li>
-        <li><span class="tok saved">ab</span> worked out earlier and kept</li>
+        <li><span class="tok fresh">ab</span> computed in this pass</li>
+        <li><span class="tok saved">ab</span> reused from earlier</li>
       </ul>
     </div>
 
@@ -69,7 +69,7 @@ const rows = ['Reading: fetching the weights', 'Reading: arithmetic', 'Writing: 
           ))
         }
       </div>
-      <p class="fig-label sum" data-sum>{timings(prompt, answer, 0, costs)}</p>
+      <p class="fig-note-sub" data-sum>{timings(prompt, answer, 0, costs)}</p>
     </div>
 
     <div class="fig-controls">

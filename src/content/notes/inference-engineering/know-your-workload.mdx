@@ -60,12 +60,11 @@ That last part is the heart of it. Try some numbers.
     { id: 'millions', label: 'Tokens per day', min: 1, max: 1000, value: 20, unit: 'M' },
     { id: 'price', label: 'API price per million, in dollars', min: 0.1, max: 5, step: 0.1, value: 0.6 },
     { id: 'rent', label: 'GPU rent per hour, in dollars', min: 0.5, max: 10, step: 0.5, value: 2.5 },
-    { id: 'speed', label: 'Tokens/s from one busy GPU', min: 100, max: 10000, step: 100, value: 2500 },
-    { id: 'busy', label: 'How busy you can keep it', min: 5, max: 100, step: 5, value: 60, unit: '%' },
+    { id: 'busy', label: 'How busy the GPU stays', min: 5, max: 100, step: 5, value: 60, unit: '%' },
   ]}
 >
 
-**Paying per token against paying per hour.** The prices are invented but in a realistic range. Drag "Tokens per day" up and watch where the two lines cross.
+**Renting GPUs only beats a pay-per-token API when you keep them busy.** Drag "Tokens per day" upward until the two bars flip, then lower "How busy the GPU stays" to watch the API win again. Example numbers (assuming one busy GPU outputs 2,500 tokens/s).
 
 </CalcFig>
 

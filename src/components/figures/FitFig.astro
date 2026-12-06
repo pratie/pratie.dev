@@ -1,0 +1,309 @@
+---
+// A GPU memory tank: see how much VRAM the model weights take, how much is left for KV cache, and the speed ceiling.
+import Figure from './Figure.astro';
+import { GPUS } from '../../lib/calcs';
+
+const uid = crypto.randomUUID().slice(0, 8);
+---
+
+<Figure interactive>
+  <fig-fit data-gpus={JSON.stringify(GPUS)}>
+    <div class="knobs">
+      <div class="slider">
+        <label for={`params-${uid}`}>Model size</label>
+        <input id={`params-${uid}`} type="range" min="1" max="400" step="1" value="8" data-params />
+        <output for={`params-${uid}`} data-params-out>8B</output>
+      </div>
+      <div class="slider pick">
+        <label for={`bits-${uid}`}>Bits per weight</label>
+        <select class="field-input" id={`bits-${uid}`} data-bits>
+          <option value="16" selected>16 bits (FP16)</option>
+          <option value="8">8 bits (FP8 / INT8)</option>
+          <option value="4">4 bits (FP4 / INT4)</option>
+        </select>
+      </div>
+      <div class="slider pick">
+        <label for={`gpu-${uid}`}>GPU</label>
+        <select class="field-input" id={`gpu-${uid}`} data-gpu>
+          {
+            GPUS.map((g, i) => (
+              <option value={i} selected={i === 0}>
+                {g.name} ({g.vram} GB, {g.bandwidth.toLocaleString('en')} GB/s)
+              </option>
+            ))
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="tank-head">
+        <span class="fig-note title" data-tank-title>L4 memory (24 GB)</span>
+        <span class="badge" data-badge>Tight fit</span>
+      </div>
+
+      <div class="tank" data-tank>
+        <span class="fill weights" data-seg="weights" style="width: 66.7%"></span>
+        <span class="fill free" data-seg="free" style="width: 33.3%"></span>
+      </div>
+
+      <div class="legend">
+        <span class="item"><i class="swatch weights" data-sw></i>Model weights <b data-w>16.0 GB</b></span>
+        <span class="item"><i class="swatch free"></i>Room for KV cache <b data-f>8.0 GB</b></span>
+      </div>
+
+      <div class="stats">
+        <div>
+          <span class="s-label">Memory bandwidth</span>
+          <strong class="s-val" data-bw>300 GB/s</strong>
+        </div>
+        <div>
+          <span class="s-label">Max writing speed (1 user)</span>
+          <strong class="s-val pen" data-tps>19 tok/s</strong>
+        </div>
+      </div>
+
+      <p class="fig-note-sub" data-answer aria-live="polite">
+        Fits, but only 8.0 GB is left for the KV cache.
+      </p>
+    </div>
+  </fig-fit>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-fit {
+    display: block;
+  }
+
+  fig-fit > * + * {
+    margin-top: 1rem;
+  }
+
+  .knobs {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .slider {
+    grid-template-columns: minmax(6.5rem, 11rem) minmax(4rem, 1fr) 4.25rem;
+  }
+
+  .slider label {
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+
+  .slider output {
+    font-weight: 700;
+  }
+
+  .pick {
+    grid-template-columns: minmax(6.5rem, 11rem) 1fr;
+  }
+
+  .pick select {
+    min-height: 2.25rem;
+    padding-block: 0.3rem;
+  }
+
+  .tank-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .title {
+    font-weight: 700;
+  }
+
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.1em 0.45em;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+    color: var(--ink-2);
+  }
+
+  .badge.ok {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+    color: var(--pen);
+  }
+
+  .badge.tight {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+    color: var(--ink);
+  }
+
+  .badge.no {
+    background: var(--warn-wash);
+    border-color: var(--warn);
+    color: var(--warn);
+    font-weight: 700;
+  }
+
+  .tank {
+    display: flex;
+    height: 1.85rem;
+    margin-top: 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--field);
+  }
+
+  .fill {
+    height: 100%;
+    transition: width 0.35s var(--ease);
+  }
+
+  .fill.weights,
+  .swatch.weights {
+    background: var(--pen);
+  }
+
+  .fill.weights.over,
+  .swatch.weights.over {
+    background: var(--warn);
+  }
+
+  .fill.free,
+  .swatch.free {
+    background: var(--mark-wash);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin-top: 0.6rem;
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  .item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .item b {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--ink);
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    border: 1px solid var(--rule);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  .s-label {
+    display: block;
+    font-family: var(--font-text);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .s-val {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .s-val.pen {
+    color: var(--pen);
+  }
+
+  .s-val.warn {
+    color: var(--warn);
+  }
+</style>
+
+<script>
+  import { count, gigabytes } from '../../lib/calcs';
+
+  interface Gpu {
+    name: string;
+    vram: number;
+    bandwidth: number;
+    flops8: number;
+  }
+
+  class FigFit extends HTMLElement {
+    gpus: Gpu[] = [];
+
+    connectedCallback() {
+      this.gpus = JSON.parse(this.dataset.gpus ?? '[]');
+      this.querySelectorAll('input, select').forEach((el) => {
+        el.addEventListener('input', () => this.draw());
+        el.addEventListener('change', () => this.draw());
+      });
+      this.draw();
+    }
+
+    draw() {
+      const params = Number(this.querySelector<HTMLInputElement>('[data-params]')!.value);
+      const bits = Number(this.querySelector<HTMLSelectElement>('[data-bits]')!.value);
+      const gpu = this.gpus[Number(this.querySelector<HTMLSelectElement>('[data-gpu]')!.value)] ?? this.gpus[0];
+
+      this.querySelector('[data-params-out]')!.textContent = `${params}B`;
+
+      const weights = (params * bits) / 8;
+      const fits = weights <= gpu.vram;
+      const roomy = weights * 1.5 <= gpu.vram;
+      const free = Math.max(0, gpu.vram - weights);
+      const tps = gpu.bandwidth / weights;
+
+      this.querySelector('[data-tank-title]')!.textContent = `${gpu.name} memory (${gpu.vram} GB)`;
+
+      const badge = this.querySelector('[data-badge]')!;
+      badge.className = 'badge ' + (!fits ? 'no' : roomy ? 'ok' : 'tight');
+      badge.textContent = !fits ? `Too big (+${gigabytes(weights - gpu.vram)})` : roomy ? 'Comfortable fit' : 'Tight fit';
+
+      const wBar = this.querySelector<HTMLElement>('[data-seg="weights"]')!;
+      const fBar = this.querySelector<HTMLElement>('[data-seg="free"]')!;
+      const sw = this.querySelector<HTMLElement>('[data-sw]')!;
+      wBar.classList.toggle('over', !fits);
+      sw.classList.toggle('over', !fits);
+      wBar.style.width = `${Math.min(100, (weights / gpu.vram) * 100).toFixed(1)}%`;
+      fBar.style.width = `${fits ? ((free / gpu.vram) * 100).toFixed(1) : '0'}%`;
+
+      this.querySelector('[data-w]')!.textContent = gigabytes(weights);
+      this.querySelector('[data-f]')!.textContent = fits ? gigabytes(free) : '0 GB (overflow)';
+      this.querySelector('[data-bw]')!.textContent = `${count(gpu.bandwidth)} GB/s`;
+
+      const tpsEl = this.querySelector('[data-tps]')!;
+      tpsEl.className = 's-val ' + (fits ? 'pen' : 'warn');
+      tpsEl.textContent = fits ? `${count(tps, tps < 10 ? 1 : 0)} tok/s` : 'Does not fit';
+
+      this.querySelector('[data-answer]')!.textContent = !fits
+        ? `A ${params}B model at ${bits} bits needs ${gigabytes(weights)}, which overflows a ${gpu.vram} GB ${gpu.name}. Drop the bits, pick a bigger GPU, or split it across multiple GPUs.`
+        : roomy
+          ? `Fits with ${gigabytes(free)} left over for the KV cache. Streaming ${gigabytes(weights)} from memory at ${count(gpu.bandwidth)} GB/s caps one user at about ${count(tps, tps < 10 ? 1 : 0)} tokens/s.`
+          : `It loads, but only ${gigabytes(free)} is left for the KV cache (under half the weights' size). Long conversations or concurrent users will quickly run out of memory.`;
+    }
+  }
+
+  customElements.define('fig-fit', FigFit);
+</script>

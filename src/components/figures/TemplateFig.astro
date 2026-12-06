@@ -43,9 +43,9 @@ import data from '../../data/bench/templates.json';
             ),
           )}
         </p>
-        <p class="fig-label count">
-          <strong>{model.tokens}</strong> tokens. My two messages are {model.content_tokens} of them. The template added
-          the other {model.tokens - model.content_tokens}.
+        <p class="fig-note-sub">
+          <strong>{model.tokens} tokens total:</strong> {model.content_tokens} from my messages +{' '}
+          <span class="added">{model.tokens - model.content_tokens} added by the template</span>.
         </p>
       </div>
     ))

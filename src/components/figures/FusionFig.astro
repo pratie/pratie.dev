@@ -1,0 +1,112 @@
+---
+// Visual comparison of 3 unfused memory trips vs 1 fused pass, paired with the real measured timings.
+import Figure from './Figure.astro';
+import fusion from '../../data/bench/fusion.json';
+import { count, span } from '../../lib/calcs';
+
+const max = Math.max(fusion.written_ms, fusion.fused_ms);
+const speedup = count(fusion.written_ms / fusion.fused_ms, 1);
+---
+
+<Figure>
+  <div class="sheet">
+    <p class="fig-note head">3 separate steps (unfused): 3 round trips to memory</p>
+    <div class="flow">
+      <span class="box mem">Memory</span>
+      <span class="arr" aria-hidden="true">⇄</span>
+      <span class="box op">× multiply</span>
+      <span class="arr" aria-hidden="true">⇄</span>
+      <span class="box mem">Memory</span>
+      <span class="arr" aria-hidden="true">⇄</span>
+      <span class="box op">+ add</span>
+      <span class="arr" aria-hidden="true">⇄</span>
+      <span class="box mem">Memory</span>
+      <span class="arr" aria-hidden="true">⇄</span>
+      <span class="box op">max(0, x)</span>
+      <span class="arr" aria-hidden="true">⇄</span>
+      <span class="box mem">Memory</span>
+    </div>
+
+    <p class="fig-note head gap">1 fused kernel: 1 trip through memory</p>
+    <div class="flow">
+      <span class="box mem">Memory</span>
+      <span class="arr" aria-hidden="true">→</span>
+      <span class="box fused">× multiply → + add → max(0, x)</span>
+      <span class="arr" aria-hidden="true">→</span>
+      <span class="box mem">Memory</span>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <p class="fig-note head">Measured time on a {fusion.megabytes} MB array (exact same math)</p>
+    <div class="bars">
+      <div class="bar-row wide">
+        <span class="name">3 separate steps</span>
+        <span class="bar-track">
+          <span class="bar-fill" style={`--p:${(fusion.written_ms / max).toFixed(4)}`} />
+        </span>
+        <span class="val">{span(fusion.written_ms / 1000)}</span>
+      </div>
+      <div class="bar-row wide is-pen">
+        <span class="name">1 fused trip</span>
+        <span class="bar-track">
+          <span class="bar-fill" style={`--p:${(fusion.fused_ms / max).toFixed(4)}`} />
+        </span>
+        <span class="val">{span(fusion.fused_ms / 1000)}</span>
+      </div>
+    </div>
+    <p class="fig-note-sub">
+      Doing all three operations while each number is already on the chip runs <strong>{speedup}× faster</strong> without cutting a single calculation.
+    </p>
+  </div>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  .head {
+    font-weight: 700;
+    margin-bottom: 0.55rem;
+  }
+
+  .gap {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8125rem;
+  }
+
+  .box {
+    display: inline-block;
+    padding: 0.3rem 0.55rem;
+    border-radius: 5px;
+    border: 1px solid var(--rule);
+  }
+
+  .box.mem {
+    background: var(--field);
+    color: var(--ink-2);
+  }
+
+  .box.op {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .box.fused {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+    color: var(--pen);
+    font-weight: 700;
+  }
+
+  .arr {
+    color: var(--ink-2);
+  }
+</style>

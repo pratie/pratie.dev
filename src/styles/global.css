@@ -757,8 +757,8 @@ mark {
 
 .fig figcaption {
   max-width: var(--text-w);
-  margin-top: 0.7rem;
-  font-size: 0.875rem;
+  margin-top: 0.85rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
   color: var(--ink-2);
 }
@@ -768,7 +768,7 @@ mark {
 }
 
 .fig figcaption p + p {
-  margin-top: 0.4em;
+  margin-top: 0.45em;
 }
 
 .fig figcaption strong {
@@ -777,7 +777,7 @@ mark {
 
 /* a blank sheet inside a panel, for things that need a clean ground */
 .sheet {
-  padding: 0.75rem 0.85rem;
+  padding: 0.85rem 0.95rem;
   border: 1px solid var(--rule);
   border-radius: 8px;
   background: var(--paper);
@@ -787,6 +787,25 @@ mark {
   margin: 0;
   color: var(--ink-2);
   font-size: 0.8125rem;
+}
+
+/* plain-English sentences inside a figure switch back to Quattro (Two Cuts Rule) */
+.fig-note {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.fig-note-sub {
+  margin: 0.85rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--rule);
+  font-family: var(--font-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink);
 }
 
 .fig-row {

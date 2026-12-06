@@ -53,7 +53,7 @@ Here are eight made-up weights. Seven are small and one is large. Try storing th
 
 <QuantFig>
 
-**Quantizing by hand.** "Stored" is what goes into memory. "Read back" is what the model sees when it uses the weight. Drag the bits down and watch which numbers survive.
+**One big outlier stretches the rounding grid for every small number around it.** Drag the bits down, then click "One scale per 4" to see how isolating the outlier saves the first four numbers. Made-up example weights.
 
 </QuantFig>
 
@@ -61,7 +61,7 @@ Two things jumped out at me here.
 
 At 4 bits with one scale, most of the small numbers are rounded to zero or pushed to the same value. The cause is that single large number. The grid has to stretch far enough to reach it, so its points end up far apart, and everything small falls between them. One outlier costs all the others their precision.
 
-Now press "One scale per four". The first four numbers get a grid of their own, sized for them, and they come back almost exactly. The other four still share a grid with the outlier and still suffer.
+Now press "One scale per 4". The first four numbers get a grid of their own, sized for them, and they come back almost exactly. The other four still share a grid with the outlier and still suffer.
 
 How many numbers share one scale is called **granularity**. Finer granularity means better accuracy, and more scales to store and apply.
 
@@ -92,7 +92,7 @@ I did it twice: once with a single scale for each whole matrix, and once with a 
   ]}
 >
 
-**Real GPT-2 weights, rounded and re-run.** Red means the loss rose by more than 1, which is a broken model. The test is {quant.tokens} tokens of text, so treat the second decimal as noise.
+**Quality holds up down to 8 bits, then falls off a cliff, and finer scales push that cliff lower.** Blue is the untouched 32-bit model; red means loss jumped by more than 1 (the model is broken). Measured on real GPT-2 weights over {quant.tokens} tokens of text (treat the second decimal as noise).
 
 </BarsFig>
 

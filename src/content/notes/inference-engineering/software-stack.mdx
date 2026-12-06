@@ -17,10 +17,11 @@ book:
 ---
 
 import BarsFig from '../../../components/figures/BarsFig.astro';
+import FusionFig from '../../../components/figures/FusionFig.astro';
 import LayersFig from '../../../components/figures/LayersFig.astro';
 import fusion from '../../../data/bench/fusion.json';
 import profile from '../../../data/bench/profile.json';
-import { span, count } from '../../../lib/calcs';
+import { count } from '../../../lib/calcs';
 
 export const shareOf = (pattern) => profile.ops.filter((op) => pattern.test(op.op)).reduce((sum, op) => sum + op.share, 0);
 export const parts = [
@@ -70,7 +71,7 @@ It comes from the software in between. There is a whole stack of it, and where y
   bottom="the GPU"
 >
 
-**From your request down to the chip.** Each layer hides the one below it. Most people work at the engine layer.
+**The software stack between your request and the GPU.** Each layer hides the complexity below it. Most engineers work at the inference engine layer (like vLLM or SGLang).
 
 </LayersFig>
 
@@ -102,17 +103,11 @@ The other way is to do all three things to each number while it is on the chip, 
 
 I tried both on my laptop, on an array of {fusion.megabytes} MB.
 
-<BarsFig
-  label="Three operations on a large array of numbers"
-  rows={[
-    { label: 'Three steps, a new array each time', value: fusion.written_ms, text: span(fusion.written_ms / 1000) },
-    { label: 'One trip through memory', value: fusion.fused_ms, text: span(fusion.fused_ms / 1000), tone: 'pen' },
-  ]}
->
+<FusionFig>
 
-**Measured on my laptop's CPU, in NumPy.** Both produce exactly the same numbers. This is a stand-in for what fusion does inside GPU code, not the real thing.
+**Kernel fusion speeds things up by cutting trips to memory, not by cutting math.** Both versions calculate the exact same numbers on a {fusion.megabytes} MB array. Measured on my laptop's CPU in NumPy as a stand-in for GPU kernel fusion.
 
-</BarsFig>
+</FusionFig>
 
 The second version is {count(fusion.written_ms / fusion.fused_ms, 1)} times faster, and not one multiplication was removed. The only thing that changed is how often the data crossed between memory and the chip.
 
@@ -151,7 +146,7 @@ I profiled GPT-2 reading a {profile.tokens}-token prompt.
   max={1}
 >
 
-**From PyTorch's own profiler, on my laptop.** The two blue rows are both matrix multiplication by a weight matrix.
+**Matrix multiplication (the two blue bars) eats over four fifths of the entire pass.** That is why fast matrix-multiply kernels matter more than almost anything else. Measured with PyTorch's profiler on GPT-2 small on my laptop.
 
 </BarsFig>
 

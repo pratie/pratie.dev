@@ -22,10 +22,15 @@ const runs = data.runs.map((run, i) => ({ name: names[i] ?? `Prompt ${i + 1}`, p
     <p class="sheet text" data-text>{runs[0].prompt}</p>
 
     <div class="sheet">
-      <p class="fig-label">The small model's draft</p>
+      <p class="fig-label">Step 1 · Small model guesses 4 tokens</p>
       <div class="toks slot" data-draft></div>
-      <p class="fig-label gap">The big model's verdict</p>
-      <p class="verdict" data-verdict aria-live="polite">Press the button to draft the first four tokens.</p>
+      <p class="fig-label gap">Step 2 · Big model checks all 4 at once</p>
+      <p class="verdict" data-verdict aria-live="polite">Press "Next round" to watch the small model draft four tokens.</p>
+      <ul class="key">
+        <li><span class="tok kept">ab</span> draft kept</li>
+        <li><span class="tok dropped">ab</span> thrown away</li>
+        <li><span class="tok own">ab</span> big model's own</li>
+      </ul>
     </div>
 
     <div class="sheet">
@@ -100,6 +105,23 @@ const runs = data.runs.map((run, i) => ({ name: names[i] ?? `Prompt ${i + 1}`, p
   fig-spec :global(.tok.own) {
     background: var(--pen-wash);
     box-shadow: inset 0 0 0 1px var(--pen);
+  }
+
+  .key {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.2rem;
+    margin: 0.85rem 0 0;
+    padding: 0.7rem 0 0;
+    border-top: 1px dashed var(--rule);
+    font-family: var(--font-text);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .key li {
+    margin: 0;
   }
 </style>
 

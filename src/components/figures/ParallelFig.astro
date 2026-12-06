@@ -1,0 +1,265 @@
+---
+// The three ways to split a model across 4 GPUs: by layer (Pipeline), inside every layer (Tensor), by expert (MoE).
+import Figure from './Figure.astro';
+
+const modes = [
+  { id: 'pipeline', label: 'By layer (Pipeline)' },
+  { id: 'tensor', label: 'Inside every layer (Tensor)' },
+  { id: 'expert', label: 'By expert (MoE)' },
+];
+---
+
+<Figure interactive>
+  <fig-parallel>
+    <div class="fig-controls" role="group" aria-label="Way to split the model">
+      {
+        modes.map((m, i) => (
+          <button class="btn" type="button" data-mode={m.id} aria-pressed={i === 1 ? 'true' : 'false'}>
+            {m.label}
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="sheet">
+      <p class="fig-note title" data-title>Tensor parallelism: every GPU does a slice of every layer</p>
+      <div class="gpus" data-gpus></div>
+      <div class="wire-note" data-wire></div>
+      <div class="meta-grid" data-meta></div>
+      <p class="fig-note-sub" data-verdict aria-live="polite"></p>
+    </div>
+  </fig-parallel>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-parallel {
+    display: block;
+  }
+
+  fig-parallel > * + * {
+    margin-top: 1rem;
+  }
+
+  .title {
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+  }
+
+  .gpus {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  @media (max-width: 34rem) {
+    .gpus {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  fig-parallel :global(.gpu-box) {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--rule);
+    background: var(--field);
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+
+  fig-parallel :global(.gpu-box.active) {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+  }
+
+  fig-parallel :global(.gpu-box.idle) {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 4px,
+      color-mix(in oklab, var(--ink) 8%, transparent) 4px 5px
+    );
+  }
+
+  fig-parallel :global(.gpu-box.other) {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+  }
+
+  fig-parallel :global(.gpu-name) {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  fig-parallel :global(.gpu-part) {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    line-height: 1.3;
+  }
+
+  fig-parallel :global(.gpu-state) {
+    font-family: var(--font-text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+
+  fig-parallel :global(.gpu-box.active .gpu-state) {
+    color: var(--pen);
+  }
+
+  fig-parallel :global(.gpu-box.other .gpu-state) {
+    color: var(--ink);
+  }
+
+  .wire-note {
+    margin-top: 0.7rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 6px;
+    border: 1px dashed var(--rule);
+    background: var(--field);
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  @media (max-width: 34rem) {
+    .meta-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  fig-parallel :global(.meta-label) {
+    display: block;
+    font-family: var(--font-text);
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  fig-parallel :global(.meta-val) {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+</style>
+
+<script>
+  import { h } from '../../lib/fig';
+
+  interface Card {
+    name: string;
+    part: string;
+    state: string;
+    cls: 'active' | 'idle' | 'other';
+  }
+
+  interface ModeInfo {
+    title: string;
+    cards: Card[];
+    wire: string;
+    active: string;
+    talking: string;
+    gain: string;
+    verdict: string;
+  }
+
+  const DATA: Record<string, ModeInfo> = {
+    pipeline: {
+      title: 'By layer (Pipeline): a relay race from GPU 1 to GPU 4',
+      cards: [
+        { name: 'GPU 1', part: 'Layers 1–8', state: 'Working now', cls: 'active' },
+        { name: 'GPU 2', part: 'Layers 9–16', state: 'Waiting…', cls: 'idle' },
+        { name: 'GPU 3', part: 'Layers 17–24', state: 'Waiting…', cls: 'idle' },
+        { name: 'GPU 4', part: 'Layers 25–32', state: 'Waiting…', cls: 'idle' },
+      ],
+      wire: 'Wire traffic: GPU 1 finishes Layers 1–8, hands one vector across to GPU 2, and so on.',
+      active: '1 of 4 GPUs (per token)',
+      talking: 'Very low (1 hand-off)',
+      gain: 'More memory only',
+      verdict: 'Simple, and tolerates slow cables between servers, so it is used across nodes. For a single request, though, three GPUs sit idle while one works.',
+    },
+    tensor: {
+      title: 'Inside every layer (Tensor): all 4 GPUs split every matrix',
+      cards: [
+        { name: 'GPU 1', part: '¼ of every layer', state: 'Working now', cls: 'active' },
+        { name: 'GPU 2', part: '¼ of every layer', state: 'Working now', cls: 'active' },
+        { name: 'GPU 3', part: '¼ of every layer', state: 'Working now', cls: 'active' },
+        { name: 'GPU 4', part: '¼ of every layer', state: 'Working now', cls: 'active' },
+      ],
+      wire: 'Wire traffic: all 4 GPUs sync and combine partial answers after every single layer.',
+      active: '4 of 4 GPUs at once',
+      talking: 'Heavy (every layer)',
+      gain: 'Fastest for 1 user',
+      verdict: 'The default inside one node. Every GPU fetches only a quarter of the weights in parallel, cutting decode time dramatically, as long as the fast NVLink wires connect them.',
+    },
+    expert: {
+      title: 'By expert (MoE): a router sends each token only to the experts it needs',
+      cards: [
+        { name: 'GPU 1', part: 'Experts 1–2', state: 'Other users', cls: 'other' },
+        { name: 'GPU 2', part: 'Experts 3–4', state: 'Your token', cls: 'active' },
+        { name: 'GPU 3', part: 'Experts 5–6', state: 'Other users', cls: 'other' },
+        { name: 'GPU 4', part: 'Experts 7–8', state: 'Your token', cls: 'active' },
+      ],
+      wire: 'Wire traffic: the router sends your token straight to GPUs 2 and 4; no full sync after every layer.',
+      active: 'Picked experts only',
+      talking: 'Moderate (routing)',
+      gain: 'High total throughput',
+      verdict: 'Built for Mixture of Experts models. Because different users wake different experts at the same time, many requests flow through all 4 GPUs simultaneously.',
+    },
+  };
+
+  class FigParallel extends HTMLElement {
+    mode = 'tensor';
+
+    connectedCallback() {
+      this.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          this.mode = btn.dataset.mode ?? 'tensor';
+          this.draw();
+        }),
+      );
+      this.draw();
+    }
+
+    draw() {
+      const info = DATA[this.mode] ?? DATA.tensor;
+      this.querySelectorAll('[data-mode]').forEach((b) =>
+        b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.mode === this.mode)),
+      );
+
+      this.querySelector('[data-title]')!.textContent = info.title;
+      this.querySelector('[data-gpus]')!.replaceChildren(
+        ...info.cards.map((c) =>
+          h(
+            'div',
+            { class: `gpu-box ${c.cls}` },
+            h('span', { class: 'gpu-name' }, c.name),
+            h('span', { class: 'gpu-part' }, c.part),
+            h('span', { class: 'gpu-state' }, c.state),
+          ),
+        ),
+      );
+      this.querySelector('[data-wire]')!.textContent = info.wire;
+      this.querySelector('[data-meta]')!.replaceChildren(
+        h('div', {}, h('span', { class: 'meta-label' }, 'Active at once'), h('strong', { class: 'meta-val' }, info.active)),
+        h('div', {}, h('span', { class: 'meta-label' }, 'GPU-to-GPU talking'), h('strong', { class: 'meta-val' }, info.talking)),
+        h('div', {}, h('span', { class: 'meta-label' }, 'What you gain'), h('strong', { class: 'meta-val' }, info.gain)),
+      );
+      this.querySelector('[data-verdict]')!.textContent = info.verdict;
+    }
+  }
+
+  customElements.define('fig-parallel', FigParallel);
+</script>

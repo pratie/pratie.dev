@@ -11,22 +11,28 @@ const uid = crypto.randomUUID().slice(0, 8);
     <div class="slider">
       <label for={`bits-${uid}`}>Bits per number</label>
       <input id={`bits-${uid}`} type="range" min="2" max="8" step="1" value="4" data-bits />
-      <output for={`bits-${uid}`} data-bits-out>4</output>
+      <output for={`bits-${uid}`} data-bits-out>4 bits</output>
     </div>
     <div class="fig-controls" role="group" aria-label="How many numbers share one scale">
-      <button class="btn" type="button" data-block="0" aria-pressed="true">One scale for all eight</button>
-      <button class="btn" type="button" data-block="4" aria-pressed="false">One scale per four</button>
+      <button class="btn" type="button" data-block="0" aria-pressed="true">One scale for all 8</button>
+      <button class="btn" type="button" data-block="4" aria-pressed="false">One scale per 4</button>
     </div>
 
     <div class="sheet">
+      <p class="rule-strip" data-rule></p>
       <div class="table">
-        <span class="head">original</span>
+        <span class="head" />
+        <div class="tags" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span class="outlier-tag">outlier</span>
+        </div>
+        <span class="head">Original</span>
         <div class="vec" data-row="original">{values.map(() => <span class="cell" />)}</div>
-        <span class="head">stored</span>
+        <span class="head">Stored int</span>
         <div class="vec" data-row="stored">{values.map(() => <span class="cell" />)}</div>
-        <span class="head">read back</span>
+        <span class="head">Recovered</span>
         <div class="vec" data-row="back">{values.map(() => <span class="cell" />)}</div>
-        <span class="head">error</span>
+        <span class="head">Error</span>
         <div class="vec" data-row="error">{values.map(() => <span class="cell neg" />)}</div>
       </div>
       <p class="verdict" data-verdict aria-live="polite"></p>
@@ -44,9 +50,31 @@ const uid = crypto.randomUUID().slice(0, 8);
     margin-top: 1rem;
   }
 
+  .slider {
+    grid-template-columns: minmax(6.5rem, 11rem) minmax(4rem, 1fr) 4.25rem;
+  }
+
+  .slider label {
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+
+  .slider output {
+    font-weight: 700;
+  }
+
+  .rule-strip {
+    margin: 0 0 0.75rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px dashed var(--rule);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
   .table {
     display: grid;
-    grid-template-columns: 4.6rem 1fr;
+    grid-template-columns: 5.25rem 1fr;
     gap: 0.35rem 0.5rem;
     align-items: center;
   }
@@ -56,10 +84,18 @@ const uid = crypto.randomUUID().slice(0, 8);
     font-size: 0.75rem;
   }
 
+  .tags,
   .vec {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 2px;
+  }
+
+  .outlier-tag {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--warn);
+    font-weight: 700;
   }
 
   .cell {
@@ -67,14 +103,28 @@ const uid = crypto.randomUUID().slice(0, 8);
     font-size: 0.8125rem;
   }
 
+  fig-quant :global(.vec.split .cell:nth-child(4)) {
+    margin-right: 4px;
+  }
+
+  fig-quant :global(.vec.split .cell:nth-child(5)) {
+    margin-left: 4px;
+  }
+
+  fig-quant :global(.cell.wiped) {
+    color: var(--warn);
+    font-weight: 700;
+  }
+
   .verdict {
     margin: 0.9rem 0 0;
     padding-top: 0.75rem;
     border-top: 1px dashed var(--rule);
-    min-height: 4.4em;
+    min-height: 4em;
     font-family: var(--font-text);
     font-size: 0.9375rem;
     line-height: 1.5;
+    color: var(--ink);
   }
 
   @media (max-width: 34rem) {
@@ -83,9 +133,18 @@ const uid = crypto.randomUUID().slice(0, 8);
       gap: 0.2rem;
     }
 
+    .tags {
+      display: none;
+    }
+
     .vec {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       margin-bottom: 0.4rem;
+    }
+
+    fig-quant :global(.vec.split .cell:nth-child(4)),
+    fig-quant :global(.vec.split .cell:nth-child(5)) {
+      margin: 0;
     }
   }
 </style>
@@ -110,17 +169,20 @@ const uid = crypto.randomUUID().slice(0, 8);
       this.draw();
     }
 
-    fill(row: string, texts: string[], heats: number[], negative: boolean[]) {
-      this.querySelectorAll<HTMLElement>(`[data-row="${row}"] .cell`).forEach((cell, i) => {
+    fill(row: string, texts: string[], heats: number[], negative: boolean[], wiped?: boolean[]) {
+      const container = this.querySelector<HTMLElement>(`[data-row="${row}"]`)!;
+      container.classList.toggle('split', this.block === 4);
+      container.querySelectorAll<HTMLElement>('.cell').forEach((cell, i) => {
         cell.textContent = texts[i];
         cell.style.setProperty('--heat', String(Math.min(1, heats[i])));
         if (row !== 'error') cell.classList.toggle('neg', negative[i]);
+        cell.classList.toggle('wiped', Boolean(wiped?.[i]));
       });
     }
 
     draw() {
       const bits = Number(this.querySelector<HTMLInputElement>('[data-bits]')!.value);
-      this.querySelector('[data-bits-out]')!.textContent = String(bits);
+      this.querySelector('[data-bits-out]')!.textContent = `${bits} bits`;
       this.querySelectorAll('[data-block]').forEach((b) =>
         b.setAttribute('aria-pressed', String(Number((b as HTMLElement).dataset.block) === this.block)),
       );
@@ -131,19 +193,29 @@ const uid = crypto.randomUUID().slice(0, 8);
       const errors = values.map((v, i) => Math.abs(v - q.back[i]));
       const levels = 2 ** (bits - 1) - 1;
       const neg = (xs: number[]) => xs.map((x) => x < 0);
+      const wiped = values.map((v, i) => v !== 0 && q.stored[i] === 0);
 
       this.fill('original', values.map((v) => num(v, 2)), values.map((v) => Math.abs(v) / peak), neg(values));
-      this.fill('stored', q.stored.map((s) => num(s, 0)), q.stored.map((s) => Math.abs(s) / levels), neg(q.stored));
-      this.fill('back', q.back.map((v) => num(v, 2)), q.back.map((v) => Math.abs(v) / peak), neg(q.back));
+      this.fill('stored', q.stored.map((s) => num(s, 0)), q.stored.map((s) => Math.abs(s) / levels), neg(q.stored), wiped);
+      this.fill('back', q.back.map((v) => num(v, 2)), q.back.map((v) => Math.abs(v) / peak), neg(q.back), wiped);
       this.fill('error', errors.map((e) => num(e, 2)), errors.map((e) => e / 0.3), []);
 
-      const lost = values.filter((v, i) => v !== 0 && q.stored[i] === 0).length;
+      const lost = wiped.filter(Boolean).length;
       const steps = [...new Set(q.step.map((s) => num(s, 3)))];
+      this.querySelector('[data-rule]')!.textContent =
+        steps.length === 1
+          ? `Grid: whole numbers from −${levels} to +${levels} · 1 step = ${steps[0]} · Recovered = stored × ${steps[0]}`
+          : `Grid: −${levels} to +${levels} · First 4 step = ${steps[0]} · Last 4 step = ${steps[1]}`;
+
+      const avg = num(meanError(values, q.back), 3);
       this.querySelector('[data-verdict]')!.textContent =
-        `${bits} bits can store whole numbers from −${levels} to ${levels}. ` +
-        (steps.length === 1 ? `One step is worth ${steps[0]}. ` : `One step is worth ${steps[0]} in the first four and ${steps[1]} in the last four. `) +
-        (lost > 0 ? `${lost} of the eight numbers ${lost === 1 ? 'is' : 'are'} rounded away to zero. ` : 'Nothing is rounded away to zero. ') +
-        `Average error: ${num(meanError(values, q.back), 3)}.`;
+        this.block === 0
+          ? lost > 0
+            ? `That single big 2.40 stretches the whole grid so wide that ${lost} of the 7 small numbers round all the way to 0 (average error: ${avg}). Switch to "One scale per 4" to isolate it.`
+            : `With ${bits} bits, the grid is fine enough to survive the 2.40 outlier: nothing rounds to 0 (average error: ${avg}).`
+          : lost > 0
+            ? `Splitting into two groups protects the first four numbers completely. Only ${lost} number${lost === 1 ? '' : 's'} near the 2.40 outlier still round${lost === 1 ? 's' : ''} to 0 (average error drops to ${avg}).`
+            : `Both groups keep every number cleanly, with an average error of ${avg}.`;
     }
   }
 

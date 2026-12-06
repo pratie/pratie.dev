@@ -52,7 +52,7 @@ I set this up with two real models. DistilGPT-2 drafts four tokens at a time, an
 
 <SpecFig>
 
-**A real run, recorded.** Yellow tokens were drafted by the small model and confirmed by the big one. Blue tokens are the big model's own. Try all four kinds of text.
+**Watch speculation work step by step on four kinds of text.** Every yellow token was guessed by the small model and accepted in a single big-model pass; blue is the big model's own token. Recorded from real runs with DistilGPT-2 drafting for GPT-2.
 
 </SpecFig>
 
@@ -71,7 +71,7 @@ What differs between them is how often the guesses land.
   max={spec.k + 1}
 >
 
-**The same two models on four kinds of text.** A full bar would be {spec.k + 1} tokens per pass: all {spec.k} guesses right, plus the model's own.
+**Predictable text (like code or common facts) accepts far more guesses than open-ended stories.** Without drafting, every pass gives 1 token; a full bar here is {spec.k + 1} tokens (all {spec.k} guesses accepted plus the big model's own). Measured with DistilGPT-2 drafting for GPT-2.
 
 </BarsFig>
 
@@ -92,13 +92,13 @@ The book's rule of thumb is that a draft model should be at least ten times smal
 <CalcFig
   calc="speculate"
   inputs={[
-    { id: 'accept', label: 'Chance each guess is right', min: 10, max: 95, step: 5, value: 75, unit: '%' },
-    { id: 'draft', label: 'Tokens drafted per round', min: 1, max: 8, value: 4 },
-    { id: 'cost', label: 'Cost of one drafted token, against a big-model pass', min: 1, max: 70, value: 10, unit: '%' },
+    { id: 'accept', label: 'Draft accuracy', min: 10, max: 95, step: 5, value: 75, unit: '%' },
+    { id: 'draft', label: 'Tokens guessed per round', min: 1, max: 8, value: 4 },
+    { id: 'cost', label: 'Draft cost (% of big model)', min: 1, max: 70, value: 10, unit: '%' },
   ]}
 >
 
-**When guessing pays.** Set the cost to 66% to see roughly where my experiment sits. Then set it to 5% and raise the number of drafted tokens.
+**Speculation only wins when the drafter is cheap and reasonably accurate.** Push "Draft cost" up to 66% to see why my DistilGPT-2 test barely broke even, then drop it to 5% to see what a tiny drafter unlocks. Simple probability model (made-up inputs).
 
 </CalcFig>
 

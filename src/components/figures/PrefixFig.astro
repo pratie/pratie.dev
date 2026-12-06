@@ -28,18 +28,30 @@ const layouts = [
   {
     layouts.map((layout) => (
       <div class="sheet">
-        <p class="fig-label">{layout.title}</p>
+        <div class="head-line">
+          <p class="fig-note title">{layout.title}</p>
+          <span class:list={['badge', layout.shared > 0 ? 'hit' : 'miss']}>
+            {layout.shared > 0 ? `${layout.shared} cached` : '0 cached'}
+          </span>
+        </div>
         {[layout.a, layout.b].map((tokens, r) => (
           <p class="line">
-            <span class="who">request {r + 1}</span>
+            <span class="who">Request {r + 1}</span>
             {tokens.map((t, i) => (
               <span class:list={['tok', r === 1 && i < layout.shared ? 'hit' : 'miss']}>{t}</span>
             ))}
           </p>
         ))}
-        <p class="fig-label count">
-          Request 2 reads <strong>{layout.shared}</strong> of its {layout.b.length} tokens from the cache and has to prefill
-          the other {layout.b.length - layout.shared}.
+        <p class="fig-note-sub">
+          {layout.shared > 0 ? (
+            <>
+              Request 2 skips reading <strong>{layout.shared}</strong> of its {layout.b.length} tokens by reusing the cache, and only computes the last {layout.b.length - layout.shared}.
+            </>
+          ) : (
+            <>
+              Because the very first token differs, Request 2 cannot reuse anything and has to read all <strong>{layout.b.length}</strong> tokens from scratch.
+            </>
+          )}
         </p>
       </div>
     ))
@@ -48,6 +60,38 @@ const layouts = [
 </Figure>
 
 <style>
+  .head-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .title {
+    font-weight: 700;
+  }
+
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.1em 0.45em;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+    color: var(--ink-2);
+  }
+
+  .badge.hit {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+    color: var(--ink);
+  }
+
+  .badge.miss {
+    background: var(--warn-wash);
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+
   .line {
     display: flex;
     flex-wrap: wrap;

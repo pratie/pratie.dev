@@ -1,0 +1,318 @@
+---
+// Interactive Kimi K3 macrocycle (3 KDA + 1 Gated MLA) + 898-expert Latent MoE router visual.
+import Figure from './Figure.astro';
+
+const layers = [
+  {
+    id: 'kda1',
+    name: 'Layer 1: KDA',
+    kind: 'Kimi Delta Attention',
+    desc: 'Fast per-channel whiteboard memory. Fixed state size no matter how long the prompt gets, keeping decode throughput high.',
+  },
+  {
+    id: 'kda2',
+    name: 'Layer 2: KDA',
+    kind: 'Kimi Delta Attention',
+    desc: 'Second consecutive KDA layer refines features with independent per-channel decay dials without adding KV-cache entries.',
+  },
+  {
+    id: 'kda3',
+    name: 'Layer 3: KDA',
+    kind: 'Kimi Delta Attention',
+    desc: 'Third KDA layer completes the fast recurrent stretch. Three out of four layers in Kimi K3 stay O(1) in cache memory.',
+  },
+  {
+    id: 'mla4',
+    name: 'Layer 4: Gated MLA',
+    kind: 'Multi-head Latent Attention + output gate',
+    desc: 'Every fourth layer runs full softmax retrieval over compressed KV latents, recovering exact details the whiteboards discarded. A learned output gate controls how much enters the residual stream.',
+  },
+];
+
+const tokens = [
+  { word: 'Antarctica', picked: [2, 7, 11, 19, 25, 31], note: 'Activates 2 shared experts (always on) + 16 of 896 specialists (shown scaled: 6 of 32 slots lit) inside the compressed latent space, then applies SiTU.' },
+  { word: 'def forward', picked: [0, 5, 14, 18, 22, 29], note: 'Code syntax wakes a different subset of 16 specialists while the same 2 shared experts handle common structure.' },
+  { word: '22,580', picked: [3, 9, 12, 20, 26, 30], note: 'Numeric tokens route to math-heavy specialists. Compressing inputs into a smaller latent width nearly halves expert FLOPs.' },
+  { word: 'therefore', picked: [1, 6, 15, 17, 24, 28], note: 'Logical connectives wake reasoning specialists. Out of 898 total experts, only 18 (2 shared + 16 routed) ever touch a single token.' },
+];
+
+const expertCells = Array.from({ length: 32 }, (_, i) => i);
+---
+
+<Figure interactive wide>
+  <fig-kimi-macro data-layers={JSON.stringify(layers)} data-tokens={JSON.stringify(tokens)}>
+    <div class="sheet macro">
+      <div class="section-head">
+        <span class="fig-label">One 4-layer macrocycle (repeated 23 times = 92 layers)</span>
+        <span class="ratio-tag">3 KDA : 1 Gated MLA</span>
+      </div>
+
+      <div class="cycle" role="group" aria-label="Four layers in one Kimi K3 macrocycle">
+        {
+          layers.map((l, i) => (
+            <button
+              type="button"
+              class:list={['layer-btn', { mla: i === 3 }]}
+              data-layer={i}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+            >
+              <strong>{l.name}</strong>
+              <small>{i === 3 ? 'Exact recall' : 'Fixed state'}</small>
+            </button>
+          ))
+        }
+      </div>
+
+      <p class="fig-note layer-desc" data-layer-desc aria-live="polite">{layers[0].desc}</p>
+    </div>
+
+    <div class="sheet moe">
+      <div class="fig-row">
+        <div>
+          <span class="fig-label">Latent-space MoE inside each block (898 experts total)</span>
+          <div class="tok-line">Current token: <span class="tok c3" data-tok-word>{tokens[0].word}</span></div>
+        </div>
+        <button type="button" class="btn primary" data-next-tok>Route next token</button>
+      </div>
+
+      <div class="moe-grid">
+        <div class="shared-col">
+          <span class="sub-k">2 shared (always on)</span>
+          <div class="shared-cells" aria-hidden="true">
+            <span class="ecell shared">S1</span>
+            <span class="ecell shared">S2</span>
+          </div>
+        </div>
+
+        <div class="routed-col">
+          <span class="sub-k">16 active of 896 routed (scaled 32-slot map)</span>
+          <div class="routed-cells" aria-hidden="true">
+            {
+              expertCells.map((i) => (
+                <span class:list={['ecell', { active: tokens[0].picked.includes(i) }]} data-ecell={i} />
+              ))
+            }
+          </div>
+        </div>
+      </div>
+
+      <p class="fig-note-sub" data-moe-note aria-live="polite">{tokens[0].note}</p>
+    </div>
+  </fig-kimi-macro>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-kimi-macro {
+    display: block;
+  }
+
+  fig-kimi-macro > * + * {
+    margin-top: 1rem;
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .ratio-tag {
+    font-size: 0.75rem;
+    padding: 0.12em 0.5em;
+    border-radius: 4px;
+    border: 1px solid var(--pen);
+    background: var(--pen-wash);
+    color: var(--pen);
+  }
+
+  .cycle {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+  }
+
+  @media (max-width: 36rem) {
+    .cycle {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .layer-btn {
+    display: grid;
+    gap: 0.15rem;
+    text-align: left;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--field);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+
+  .layer-btn:hover {
+    background: var(--pen-wash);
+  }
+
+  .layer-btn.mla {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+  }
+
+  .layer-btn[aria-pressed='true'] {
+    border-color: var(--pen);
+    box-shadow:
+      inset 0 0 0 1px var(--pen),
+      0 0 0 1px var(--pen);
+    background: var(--pen-wash);
+  }
+
+  .layer-btn small {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .layer-desc {
+    margin-top: 0.75rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  .tok-line {
+    margin-top: 0.35rem;
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  .moe-grid {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 0.9rem;
+    margin-top: 0.85rem;
+    align-items: start;
+  }
+
+  @media (max-width: 34rem) {
+    .moe-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .sub-k {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    margin-bottom: 0.4rem;
+  }
+
+  .shared-cells {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+  }
+
+  .routed-cells {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  @media (max-width: 34rem) {
+    .routed-cells {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
+
+  .ecell {
+    display: grid;
+    place-items: center;
+    height: 1.45rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition: background-color 0.2s;
+  }
+
+  .ecell.shared {
+    background: var(--mark);
+    color: var(--on-mark);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  .ecell.active {
+    background: var(--pen);
+    box-shadow: none;
+  }
+</style>
+
+<script>
+  interface LayerInfo {
+    id: string;
+    name: string;
+    kind: string;
+    desc: string;
+  }
+
+  interface TokenRoute {
+    word: string;
+    picked: number[];
+    note: string;
+  }
+
+  class FigKimiMacro extends HTMLElement {
+    layers: LayerInfo[] = [];
+    tokens: TokenRoute[] = [];
+    layerIdx = 0;
+    tokIdx = 0;
+
+    connectedCallback() {
+      this.layers = JSON.parse(this.dataset.layers ?? '[]');
+      this.tokens = JSON.parse(this.dataset.tokens ?? '[]');
+
+      this.querySelectorAll<HTMLButtonElement>('[data-layer]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.layerIdx = Number(btn.dataset.layer ?? 0);
+          this.draw();
+        });
+      });
+
+      this.querySelector<HTMLButtonElement>('[data-next-tok]')?.addEventListener('click', () => {
+        this.tokIdx = (this.tokIdx + 1) % this.tokens.length;
+        this.draw();
+      });
+
+      this.draw();
+    }
+
+    draw() {
+      const layer = this.layers[this.layerIdx] ?? this.layers[0];
+      const tok = this.tokens[this.tokIdx] ?? this.tokens[0];
+      if (!layer || !tok) return;
+
+      this.querySelectorAll<HTMLButtonElement>('[data-layer]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', Number(btn.dataset.layer) === this.layerIdx ? 'true' : 'false');
+      });
+      this.querySelector('[data-layer-desc]')!.textContent = layer.desc;
+
+      this.querySelector('[data-tok-word]')!.textContent = tok.word;
+      this.querySelector('[data-moe-note]')!.textContent = tok.note;
+      this.querySelectorAll<HTMLElement>('[data-ecell]').forEach((cell) => {
+        const idx = Number(cell.dataset.ecell ?? -1);
+        cell.classList.toggle('active', tok.picked.includes(idx));
+      });
+    }
+  }
+
+  customElements.define('fig-kimi-macro', FigKimiMacro);
+</script>

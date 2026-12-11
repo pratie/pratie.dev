@@ -1,0 +1,273 @@
+---
+// Interactive chunking visual for DeltaNet prefill: C = 1 vs C = 64 vs C = 128 vs C = N (full softmax).
+import Figure from './Figure.astro';
+
+const choices = [
+  {
+    c: 1,
+    label: 'C = 1 (pure recurrence)',
+    tiles: 8,
+    note: 'Minimum possible FLOPs, but 512 tiny sequential steps in a row. A modern GPU has huge matrix units sitting mostly idle waiting on the previous token.',
+  },
+  {
+    c: 64,
+    label: 'C = 64 (GPU sweet spot)',
+    tiles: 8,
+    note: 'Splits 512 tokens into 8 parallel chunks of 64. Inside each 64 x 64 tile, GPU tensor cores run fast masked matrix multiplies; between chunks, only one compact state S moves forward.',
+  },
+  {
+    c: 128,
+    label: 'C = 128 (bigger tiles)',
+    tiles: 4,
+    note: 'Only 4 sequential state handoffs across the whole prompt, saturating tensor cores even harder while paying a modest extra diagonal matmul cost.',
+  },
+  {
+    c: 512,
+    label: 'C = 512 (full attention)',
+    tiles: 1,
+    note: 'One giant 512 x 512 triangle: no recurrence at all. This recovers ordinary O(N²) attention, where the diagonal term explodes as prompts grow long.',
+  },
+];
+
+const cells = Array.from({ length: 64 }, (_, i) => ({ r: Math.floor(i / 8), col: i % 8 }));
+---
+
+<Figure interactive wide>
+  <fig-chunk-tradeoff data-choices={JSON.stringify(choices)}>
+    <div class="fig-row">
+      <p class="fig-label">Pick chunk size C for a 512-token prompt (head dim d = 64)</p>
+      <div class="fig-controls" role="group" aria-label="Chunk size C">
+        {
+          choices.map((ch, i) => (
+            <button type="button" class="btn" data-idx={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+              C = {ch.c === 512 ? 'N (512)' : ch.c}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="sheet layout">
+      <div class="grid-box">
+        <span class="fig-label">Prompt attention grid (8 blocks of 64 tokens)</span>
+        <div class="mat" aria-hidden="true">
+          {
+            cells.map((cell) => (
+              <span
+                class:list={[
+                  'mcell',
+                  cell.col > cell.r ? 'future' : cell.col === cell.r ? 'diag' : 'state',
+                ]}
+                data-r={cell.r}
+                data-col={cell.col}
+              />
+            ))
+          }
+        </div>
+        <div class="legend">
+          <span><i class="sw diag" />Within-chunk matmul</span>
+          <span><i class="sw state" />Via state S</span>
+          <span><i class="sw future" />Masked future</span>
+        </div>
+      </div>
+
+      <div class="stats-box">
+        <div class="bars">
+          <div class="bar-row wide">
+            <span class="name">Fixed state work (2Ld²)</span>
+            <span class="bar-track"><span class="bar-fill" data-bar-state style="--p:0.125" /></span>
+            <span class="val" data-val-state>4.2M ops</span>
+          </div>
+          <div class="bar-row wide is-pen" data-row-diag>
+            <span class="name">Diagonal chunk work (2LCd)</span>
+            <span class="bar-track"><span class="bar-fill" data-bar-diag style="--p:0.004" /></span>
+            <span class="val" data-val-diag>0.07M ops</span>
+          </div>
+          <div class="bar-row wide is-warn" data-row-seq>
+            <span class="name">Sequential steps (L / C)</span>
+            <span class="bar-track"><span class="bar-fill" data-bar-seq style="--p:1" /></span>
+            <span class="val" data-val-seq>512 steps</span>
+          </div>
+        </div>
+        <p class="fig-note-sub" data-note aria-live="polite">{choices[0].note}</p>
+      </div>
+    </div>
+  </fig-chunk-tradeoff>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-chunk-tradeoff {
+    display: block;
+  }
+
+  fig-chunk-tradeoff > * + * {
+    margin-top: 1rem;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(11rem, 13.5rem) 1fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  @media (max-width: 42rem) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .mat {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 2px;
+    margin-top: 0.5rem;
+    aspect-ratio: 1;
+    max-width: 13rem;
+  }
+
+  .mcell {
+    border-radius: 2px;
+    transition: background-color 0.25s;
+  }
+
+  .mcell.diag {
+    background: var(--pen);
+  }
+
+  .mcell.state {
+    background: var(--mark-wash);
+    box-shadow: inset 0 0 0 1px var(--mark);
+  }
+
+  .mcell.future {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 3px,
+      color-mix(in oklab, var(--ink) 10%, transparent) 3px 4px
+    );
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+
+  .mcell.tiny {
+    background: var(--warn);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    margin-top: 0.55rem;
+    font-family: var(--font-text);
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .sw {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 2px;
+    border: 1px solid var(--rule);
+  }
+
+  .sw.diag {
+    background: var(--pen);
+    border-color: var(--pen);
+  }
+
+  .sw.state {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+  }
+
+  .sw.future {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 2px,
+      color-mix(in oklab, var(--ink) 14%, transparent) 2px 3px
+    );
+  }
+</style>
+
+<script>
+  interface Choice {
+    c: number;
+    label: string;
+    tiles: number;
+    note: string;
+  }
+
+  class FigChunkTradeoff extends HTMLElement {
+    choices: Choice[] = [];
+    index = 0;
+
+    connectedCallback() {
+      this.choices = JSON.parse(this.dataset.choices ?? '[]');
+      this.querySelectorAll<HTMLButtonElement>('[data-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.index = Number(btn.dataset.idx ?? 0);
+          this.draw();
+        });
+      });
+      this.draw();
+    }
+
+    draw() {
+      const ch = this.choices[this.index] ?? this.choices[0];
+      if (!ch) return;
+
+      this.querySelectorAll<HTMLButtonElement>('[data-idx]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', Number(btn.dataset.idx) === this.index ? 'true' : 'false');
+      });
+
+      const L = 512;
+      const d = 64;
+      const stateOps = 2 * L * d * d; // 4.19M
+      const diagOps = 2 * L * ch.c * d;
+      const maxOps = 2 * L * L * d; // 33.55M
+      const seqSteps = Math.round(L / ch.c);
+
+      const fmtM = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M ops` : `${(n / 1e3).toFixed(0)}k ops`);
+
+      this.querySelector<HTMLElement>('[data-bar-state]')!.style.setProperty('--p', (stateOps / maxOps).toFixed(4));
+      this.querySelector('[data-val-state]')!.textContent = fmtM(stateOps);
+
+      this.querySelector<HTMLElement>('[data-bar-diag]')!.style.setProperty('--p', (diagOps / maxOps).toFixed(4));
+      this.querySelector('[data-val-diag]')!.textContent = fmtM(diagOps);
+      const rowDiag = this.querySelector('[data-row-diag]')!;
+      rowDiag.className = 'bar-row wide ' + (ch.c >= 512 ? 'is-warn' : 'is-pen');
+
+      this.querySelector<HTMLElement>('[data-bar-seq]')!.style.setProperty('--p', (seqSteps / L).toFixed(4));
+      this.querySelector('[data-val-seq]')!.textContent = `${seqSteps} ${seqSteps === 1 ? 'step' : 'steps'}`;
+      const rowSeq = this.querySelector('[data-row-seq]')!;
+      rowSeq.className = 'bar-row wide ' + (seqSteps > 64 ? 'is-warn' : 'is-pen');
+
+      const blockSize = Math.max(1, Math.round(8 / ch.tiles));
+      this.querySelectorAll<HTMLElement>('.mcell').forEach((cell) => {
+        const r = Number(cell.dataset.r ?? 0);
+        const col = Number(cell.dataset.col ?? 0);
+        cell.className = 'mcell';
+        if (col > r) {
+          cell.classList.add('future');
+        } else if (ch.c === 1) {
+          cell.classList.add(col === r ? 'tiny' : 'state');
+        } else {
+          const sameChunk = Math.floor(r / blockSize) === Math.floor(col / blockSize);
+          cell.classList.add(sameChunk ? 'diag' : 'state');
+        }
+      });
+
+      this.querySelector('[data-note]')!.textContent = ch.note;
+    }
+  }
+
+  customElements.define('fig-chunk-tradeoff', FigChunkTradeoff);
+</script>

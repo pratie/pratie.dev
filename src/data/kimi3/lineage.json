@@ -1,0 +1,92 @@
+{
+  "source": {
+    "author": "Ali Taha (@ali_taha)",
+    "title": "22580: From GPT2 to Kimi3, Explained",
+    "url": "https://x.com/ali_taha/status/2081762065392541951",
+    "date": "2026-07-27"
+  },
+  "scale": {
+    "gpt2_params_m": 124,
+    "gpt2_layers": 12,
+    "gpt2_heads": 12,
+    "gpt2_dim": 768,
+    "gpt2_vocab": 50257,
+    "kimi3_params_t": 2.8,
+    "ratio": 22580,
+    "macrocycles": 23,
+    "layers_per_cycle": 4,
+    "total_layers": 92,
+    "kda_per_cycle": 3,
+    "mla_per_cycle": 1,
+    "experts_total": 898,
+    "experts_shared": 2,
+    "experts_routed_pool": 896,
+    "experts_active": 16,
+    "attnres_every_layers": 12,
+    "attnres_blocks": 8,
+    "attnres_latency_pct": 2,
+    "attnres_compute_gain": 1.25
+  },
+  "milestones": [
+    {
+      "id": "gpt2",
+      "year": "2019",
+      "name": "GPT-2",
+      "short": "GPT-2",
+      "cache": "Grows with length: O(N)",
+      "broke": "Without a cache, generating each token recomputes the whole history from scratch.",
+      "idea": "Store past key and value vectors in a growing KV cache so each new token only reads them back from GPU memory.",
+      "limit": "At long contexts the KV cache grows huge and every single decode step has to haul the entire history out of HBM."
+    },
+    {
+      "id": "linear",
+      "year": "2020",
+      "name": "Linear Attention",
+      "short": "Linear Attn",
+      "cache": "Fixed D x D table: O(1)",
+      "broke": "Softmax couples every query to every key first, forcing you to keep every past token in a growing list.",
+      "idea": "Apply a simple non-negative feature map (ELU + 1) to Q and K separately, then fold all past pairs into one fixed D x D matrix S by addition.",
+      "limit": "Pure addition has no eraser. Once more facts arrive than the board can hold, old and new associations smear into noise."
+    },
+    {
+      "id": "deltanet",
+      "year": "2021–24",
+      "name": "DeltaNet (Chunked)",
+      "short": "DeltaNet",
+      "cache": "Fixed D x D table + eraser",
+      "broke": "Linear attention only adds to S, so outdated values never leave and interfere with new ones.",
+      "idea": "Before writing at key k, read what is already stored there (v_old = kS) and write only the difference beta * (v - v_old). Chunk tokens into blocks of 64 or 128 so prefill still runs on GPU tensor cores.",
+      "limit": "It can only erase a key when a direct replacement arrives at that exact key. It cannot smoothly fade old context during a topic switch."
+    },
+    {
+      "id": "gated",
+      "year": "2024",
+      "name": "Gated DeltaNet",
+      "short": "Gated Delta",
+      "cache": "Fixed table + eraser + wipe dial",
+      "broke": "DeltaNet could edit one fact at a time, while Mamba-2 could fade everything uniformly, but neither could do both.",
+      "idea": "Add a learned scalar decay alpha between 0 and 1 before the delta update: alpha = 1 keeps everything, alpha = 0 wipes the board clean on a topic shift.",
+      "limit": "One single decay number controls the whole attention head, so short-lived grammar and long-term facts have to fade at the exact same speed."
+    },
+    {
+      "id": "kda",
+      "year": "2025",
+      "name": "Kimi Linear (KDA)",
+      "short": "Kimi Linear",
+      "cache": "Per-channel decay + 3:1 hybrid",
+      "broke": "A single scalar decay cannot keep long-lived memory sharp while letting transient features fade.",
+      "idea": "Give every feature channel its own decay value alpha_d, and interleave periodic softmax MLA layers plus Mixture-of-Experts blocks.",
+      "limit": "Scaling this to trillions of parameters still faces two bottlenecks: huge MoE compute and residual dilution across nearly a hundred layers."
+    },
+    {
+      "id": "kimi3",
+      "year": "2026",
+      "name": "Kimi K3 (2.8T)",
+      "short": "Kimi K3",
+      "cache": "23 cycles (3 KDA : 1 Gated MLA)",
+      "broke": "Deep 92-layer stacks dilute early residual features, and huge expert layers burn heavy FLOPs.",
+      "idea": "Combine 3:1 KDA and Gated MLA, run 898 experts inside a compressed latent space with SiTU activations, and add Blockwise AttnRes every 12 layers so later layers selectively attend across depth.",
+      "limit": "Every new piece adds kernel engineering complexity (like fusing SiTU so it does not run 3x slower on real hardware)."
+    }
+  ]
+}

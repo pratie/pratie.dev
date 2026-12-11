@@ -1,0 +1,140 @@
+---
+// Interactive comparison: standard equal residual sum vs Kimi K3's 8-block AttnRes (attention across depth).
+import Figure from './Figure.astro';
+
+const blocks = [
+  'Block 1 (L1–12)',
+  'Block 2 (L13–24)',
+  'Block 3 (L25–36)',
+  'Block 4 (L37–48)',
+  'Block 5 (L49–60)',
+  'Block 6 (L61–72)',
+  'Block 7 (L73–84)',
+  'Block 8 (L85–92)',
+];
+
+const modes = [
+  {
+    id: 'standard',
+    label: 'Standard residual (equal sum)',
+    weights: [12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5],
+    note: 'A normal transformer adds every layer equally into one running sum. By layer 92, early signals are diluted inside the pile, and later layers have to shout louder just to move the sum.',
+  },
+  {
+    id: 'early',
+    label: 'AttnRes: Recall raw detail',
+    weights: [46, 22, 8, 5, 4, 4, 5, 6],
+    note: 'With Blockwise AttnRes, a deep layer learns a query over the 8 earlier 12-layer block summaries. Here it puts 68% of its weight straight onto Blocks 1 and 2 to pull back an early surface detail cleanly.',
+  },
+  {
+    id: 'mid',
+    label: 'AttnRes: Mid-level structure',
+    weights: [6, 9, 28, 32, 11, 6, 4, 4],
+    note: 'When resolving syntax or mid-level structure, the softmax weights shift to Blocks 3 and 4 without washing them out with unrelated early or late layers.',
+  },
+  {
+    id: 'deep',
+    label: 'AttnRes: Abstract synthesis',
+    weights: [5, 4, 5, 7, 11, 18, 24, 26],
+    note: 'For high-level reasoning near the output, the layer focuses on Blocks 6 through 8. Grouping into 8 blocks (every 12 layers) keeps the latency cost around 2% while giving roughly a 1.25x compute advantage.',
+  },
+];
+---
+
+<Figure interactive wide>
+  <fig-attnres data-modes={JSON.stringify(modes)}>
+    <div class="ctrl-wrap">
+      <p class="fig-label">Compare how layer 92 weights the 8 depth blocks behind it</p>
+      <div class="fig-controls" role="group" aria-label="Residual weighting mode">
+        {
+          modes.map((m, i) => (
+            <button type="button" class="btn" data-mode={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+              {m.label}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="bars">
+        {
+          blocks.map((name, i) => (
+            <div class="bar-row wide" data-brow={i}>
+              <span class="name">{name}</span>
+              <span class="bar-track">
+                <span class="bar-fill" data-bfill={i} style="--p:0.125" />
+              </span>
+              <span class="val" data-bval={i}>12.5%</span>
+            </div>
+          ))
+        }
+      </div>
+      <p class="fig-note-sub" data-verdict aria-live="polite">{modes[0].note}</p>
+    </div>
+  </fig-attnres>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-attnres {
+    display: block;
+  }
+
+  fig-attnres > * + * {
+    margin-top: 1rem;
+  }
+
+  .ctrl-wrap {
+    display: grid;
+    gap: 0.45rem;
+  }
+</style>
+
+<script>
+  interface Mode {
+    id: string;
+    label: string;
+    weights: number[];
+    note: string;
+  }
+
+  class FigAttnRes extends HTMLElement {
+    modes: Mode[] = [];
+    index = 0;
+
+    connectedCallback() {
+      this.modes = JSON.parse(this.dataset.modes ?? '[]');
+      this.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.index = Number(btn.dataset.mode ?? 0);
+          this.draw();
+        });
+      });
+      this.draw();
+    }
+
+    draw() {
+      const m = this.modes[this.index] ?? this.modes[0];
+      if (!m) return;
+
+      this.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', Number(btn.dataset.mode) === this.index ? 'true' : 'false');
+      });
+
+      const isStd = m.id === 'standard';
+      m.weights.forEach((w, i) => {
+        const row = this.querySelector<HTMLElement>(`[data-brow="${i}"]`)!;
+        const fill = this.querySelector<HTMLElement>(`[data-bfill="${i}"]`)!;
+        const val = this.querySelector<HTMLElement>(`[data-bval="${i}"]`)!;
+        fill.style.setProperty('--p', (w / 100).toFixed(4));
+        val.textContent = isStd ? `${w.toFixed(1)}%` : `${Math.round(w)}%`;
+        row.className = 'bar-row wide' + (!isStd && w >= 20 ? ' is-pen' : '');
+      });
+
+      this.querySelector('[data-verdict]')!.textContent = m.note;
+    }
+  }
+
+  customElements.define('fig-attnres', FigAttnRes);
+</script>

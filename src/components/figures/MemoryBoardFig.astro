@@ -1,0 +1,368 @@
+---
+// Interactive 3-slot whiteboard toy comparing Linear Attention, DeltaNet, Gated DeltaNet and KDA.
+import Figure from './Figure.astro';
+
+const uid = crypto.randomUUID().slice(0, 8);
+---
+
+<Figure interactive wide>
+  <fig-memory-board>
+    <div class="ctrl-group">
+      <p class="fig-label">1. Pick the memory update rule</p>
+      <div class="fig-controls" role="group" aria-label="Memory update rule">
+        <button type="button" class="btn" data-rule="linear" aria-pressed="true">Linear (add only)</button>
+        <button type="button" class="btn" data-rule="delta" aria-pressed="false">DeltaNet (eraser)</button>
+        <button type="button" class="btn" data-rule="gated" aria-pressed="false">Gated Delta (1 dial)</button>
+        <button type="button" class="btn" data-rule="kda" aria-pressed="false">KDA (per-channel)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <p class="fig-label">2. Pick what just happened in the conversation</p>
+      <div class="fig-controls" role="group" aria-label="Conversation event">
+        <button type="button" class="btn" data-event="overwrite" aria-pressed="true">Move city: Paris → Tokyo</button>
+        <button type="button" class="btn" data-event="topic" aria-pressed="false">Topic shift (keep user, drop mood)</button>
+      </div>
+    </div>
+
+    <div class="slider">
+      <label for={`decay-${uid}`}>Fade dial (alpha for Gated / transient channel)</label>
+      <input id={`decay-${uid}`} type="range" min="0" max="1" step="0.05" value="0.25" data-alpha />
+      <output for={`decay-${uid}`} data-alpha-out>0.25</output>
+    </div>
+
+    <div class="sheet">
+      <div class="board-head">
+        <strong class="b-title" data-rule-title>Linear Attention: S = S + kᵀv</strong>
+        <span class="b-badge warn" data-badge>Interference</span>
+      </div>
+
+      <div class="slots">
+        <div class="slot is-warn" data-slot="city">
+          <div class="slot-top">
+            <span class="slot-key">key: city</span>
+            <span class="slot-keep" data-keep-city>keep 100%</span>
+          </div>
+          <div class="slot-val" data-val-city>Paris + Tokyo (smeared)</div>
+          <div class="slot-track"><span class="slot-bar warn" data-bar-city style="width: 100%" /></div>
+        </div>
+
+        <div class="slot" data-slot="user">
+          <div class="slot-top">
+            <span class="slot-key">key: user_id (long-term)</span>
+            <span class="slot-keep" data-keep-user>keep 100%</span>
+          </div>
+          <div class="slot-val" data-val-user>pratie</div>
+          <div class="slot-track"><span class="slot-bar" data-bar-user style="width: 100%" /></div>
+        </div>
+
+        <div class="slot" data-slot="mood">
+          <div class="slot-top">
+            <span class="slot-key">key: local_tone (transient)</span>
+            <span class="slot-keep" data-keep-mood>keep 100%</span>
+          </div>
+          <div class="slot-val" data-val-mood>casual joke</div>
+          <div class="slot-track"><span class="slot-bar" data-bar-mood style="width: 100%" /></div>
+        </div>
+      </div>
+
+      <p class="fig-note-sub" data-verdict aria-live="polite">
+        Linear attention only adds to the board. Writing Tokyo on top of Paris leaves both signals stacked in the same slot, so reading back key "city" returns a muddy blend.
+      </p>
+    </div>
+  </fig-memory-board>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-memory-board {
+    display: block;
+  }
+
+  fig-memory-board > * + * {
+    margin-top: 0.9rem;
+  }
+
+  .ctrl-group {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .slider {
+    grid-template-columns: minmax(7rem, 15.5rem) minmax(4rem, 1fr) 3.2rem;
+  }
+
+  .slider label {
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+
+  .slider output {
+    font-weight: 700;
+  }
+
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .b-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .b-badge {
+    font-size: 0.75rem;
+    padding: 0.12em 0.5em;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+  }
+
+  .b-badge.ok {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+    color: var(--pen);
+  }
+
+  .b-badge.mid {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+    color: var(--ink);
+  }
+
+  .b-badge.warn {
+    background: var(--warn-wash);
+    border-color: var(--warn);
+    color: var(--warn);
+    font-weight: 700;
+  }
+
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.8rem;
+  }
+
+  @media (max-width: 40rem) {
+    .slots {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .slot {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--field);
+    display: grid;
+    gap: 0.35rem;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+
+  .slot.is-pen {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+  }
+
+  .slot.is-warn {
+    background: var(--warn-wash);
+    border-color: var(--warn);
+  }
+
+  .slot.is-faded {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--paper) 0 4px,
+      color-mix(in oklab, var(--ink) 6%, var(--paper)) 4px 5px
+    );
+  }
+
+  .slot-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .slot-val {
+    font-family: var(--font-text);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+
+  .slot.is-warn .slot-val {
+    color: var(--warn);
+  }
+
+  .slot.is-pen .slot-val {
+    color: var(--pen);
+  }
+
+  .slot-track {
+    height: 0.45rem;
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
+    overflow: hidden;
+  }
+
+  .slot-bar {
+    display: block;
+    height: 100%;
+    background: var(--ink-2);
+    transition: width 0.3s var(--ease);
+  }
+
+  .slot-bar.pen {
+    background: var(--pen);
+  }
+
+  .slot-bar.warn {
+    background: var(--warn);
+  }
+</style>
+
+<script>
+  type Rule = 'linear' | 'delta' | 'gated' | 'kda';
+  type EventKind = 'overwrite' | 'topic';
+
+  class FigMemoryBoard extends HTMLElement {
+    rule: Rule = 'linear';
+    ev: EventKind = 'overwrite';
+
+    connectedCallback() {
+      this.querySelectorAll<HTMLButtonElement>('[data-rule]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.rule = (btn.dataset.rule as Rule) ?? 'linear';
+          this.draw();
+        });
+      });
+      this.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.ev = (btn.dataset.event as EventKind) ?? 'overwrite';
+          this.draw();
+        });
+      });
+      const alphaEl = this.querySelector<HTMLInputElement>('[data-alpha]');
+      alphaEl?.addEventListener('input', () => this.draw());
+      this.draw();
+    }
+
+    setSlot(id: string, val: string, keepPct: number, tone: 'none' | 'pen' | 'warn' | 'faded') {
+      const box = this.querySelector<HTMLElement>(`[data-slot="${id}"]`)!;
+      box.className = 'slot' + (tone !== 'none' ? ` is-${tone}` : '');
+      this.querySelector(`[data-keep-${id}]`)!.textContent = `keep ${Math.round(keepPct)}%`;
+      this.querySelector(`[data-val-${id}]`)!.textContent = val;
+      const bar = this.querySelector<HTMLElement>(`[data-bar-${id}]`)!;
+      bar.style.width = `${Math.max(4, Math.min(100, keepPct)).toFixed(0)}%`;
+      bar.className = 'slot-bar' + (tone === 'pen' ? ' pen' : tone === 'warn' ? ' warn' : '');
+    }
+
+    draw() {
+      const alpha = Number(this.querySelector<HTMLInputElement>('[data-alpha]')?.value ?? 0.25);
+      this.querySelector('[data-alpha-out]')!.textContent = alpha.toFixed(2);
+
+      this.querySelectorAll<HTMLButtonElement>('[data-rule]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.rule === this.rule ? 'true' : 'false');
+      });
+      this.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.event === this.ev ? 'true' : 'false');
+      });
+
+      const title = this.querySelector('[data-rule-title]')!;
+      const badge = this.querySelector('[data-badge]')!;
+      const verdict = this.querySelector('[data-verdict]')!;
+      const pct = Math.round(alpha * 100);
+
+      if (this.rule === 'linear') {
+        title.textContent = 'Linear Attention: S = S + kᵀv';
+        badge.className = 'b-badge warn';
+        badge.textContent = this.ev === 'overwrite' ? 'Interference' : 'Cluttered board';
+        this.setSlot('city', this.ev === 'overwrite' ? 'Paris + Tokyo (smeared)' : 'Paris (stuck)', 100, 'warn');
+        this.setSlot('user', 'pratie', 100, 'none');
+        this.setSlot('mood', 'casual joke (stuck)', 100, this.ev === 'topic' ? 'warn' : 'none');
+        verdict.textContent =
+          this.ev === 'overwrite'
+            ? 'Linear attention only adds to the board. Writing Tokyo on top of Paris leaves both stacked in the same slot, so reading key "city" returns a muddy blend.'
+            : 'Nothing ever leaves a purely additive board. After a topic shift, old mood and old city keep sitting at 100% strength and crowd out new facts.';
+        return;
+      }
+
+      if (this.rule === 'delta') {
+        title.textContent = 'DeltaNet: S = S + kᵀ · β(v − kS)';
+        if (this.ev === 'overwrite') {
+          badge.className = 'b-badge ok';
+          badge.textContent = 'Clean overwrite';
+          this.setSlot('city', 'Tokyo (Paris erased)', 100, 'pen');
+          this.setSlot('user', 'pratie', 100, 'none');
+          this.setSlot('mood', 'casual joke', 100, 'none');
+          verdict.textContent =
+            'DeltaNet reads v_old ("Paris") at key "city", subtracts it, and writes only the difference. Tokyo cleanly replaces Paris while unrelated keys stay untouched.';
+        } else {
+          badge.className = 'b-badge mid';
+          badge.textContent = 'No bulk wipe';
+          this.setSlot('city', 'Tokyo (untouched)', 100, 'none');
+          this.setSlot('user', 'pratie', 100, 'none');
+          this.setSlot('mood', 'casual joke (still 100%)', 100, 'warn');
+          verdict.textContent =
+            'DeltaNet can only erase a key when a replacement arrives at that exact key. During a topic switch, old transient slots like local_tone stay stuck at full strength.';
+        }
+        return;
+      }
+
+      if (this.rule === 'gated') {
+        title.textContent = `Gated DeltaNet: S = ${alpha.toFixed(2)}·S + delta`;
+        if (this.ev === 'overwrite') {
+          badge.className = 'b-badge mid';
+          badge.textContent = `Global fade (${pct}%)`;
+          this.setSlot('city', 'Tokyo (clean write)', 100, 'pen');
+          this.setSlot('user', pct < 50 ? `pratie (faded to ${pct}%)` : 'pratie', pct, pct < 50 ? 'warn' : 'faded');
+          this.setSlot('mood', `casual joke (${pct}%)`, pct, 'faded');
+          verdict.textContent =
+            `Gated DeltaNet multiplies the whole board by one scalar alpha (${alpha.toFixed(2)}) before writing. Lowering alpha clears old clutter, but it fades long-term user_id at the exact same rate.`;
+        } else {
+          badge.className = pct < 50 ? 'b-badge mid' : 'b-badge warn';
+          badge.textContent = pct < 50 ? 'Collateral fade' : 'Still cluttered';
+          this.setSlot('city', `Tokyo (${pct}%)`, pct, 'faded');
+          this.setSlot('user', pct < 50 ? `pratie (lost to ${pct}%)` : 'pratie', pct, pct < 50 ? 'warn' : 'none');
+          this.setSlot('mood', pct < 50 ? `faded out (${pct}%)` : `still loud (${pct}%)`, pct, pct < 50 ? 'faded' : 'warn');
+          verdict.textContent =
+            pct < 50
+              ? `Setting alpha = ${alpha.toFixed(2)} clears the old mood, but because one dial controls the whole head, long-term user_id gets wiped down to ${pct}% alongside it.`
+              : `With alpha = ${alpha.toFixed(2)}, user_id survives, but the old local_tone stays at ${pct}% too. Drag alpha lower to see the trade-off.`;
+        }
+        return;
+      }
+
+      // KDA: per-channel decay
+      title.textContent = `KDA: S = diag(α₁…α_d)·S + delta`;
+      badge.className = 'b-badge ok';
+      badge.textContent = 'Selective per-channel';
+      if (this.ev === 'overwrite') {
+        this.setSlot('city', 'Tokyo (clean write)', 100, 'pen');
+        this.setSlot('user', 'pratie (α = 0.98)', 98, 'pen');
+        this.setSlot('mood', `casual joke (α = ${alpha.toFixed(2)})`, pct, 'faded');
+        verdict.textContent =
+          `Kimi Delta Attention gives every feature channel its own decay dial. The city slot overwrites cleanly, long-term user_id stays at 98%, and transient tone fades independently at ${pct}%.`;
+      } else {
+        this.setSlot('city', `Tokyo (α = ${Math.min(95, pct + 35)}%)`, Math.min(95, pct + 35), 'none');
+        this.setSlot('user', 'pratie (α = 0.98)', 98, 'pen');
+        this.setSlot('mood', `faded cleanly (α = ${alpha.toFixed(2)})`, pct, 'faded');
+        verdict.textContent =
+          `On a topic shift, KDA keeps the long-term channel near 0.98 while turning the transient mood channel down to ${alpha.toFixed(2)}. You get targeted editing and selective forgetting at the same time.`;
+      }
+    }
+  }
+
+  customElements.define('fig-memory-board', FigMemoryBoard);
+</script>

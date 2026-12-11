@@ -1,0 +1,226 @@
+---
+// Interactive 6-step timeline from GPT-2 (2019) to Kimi K3 (2026): what broke, what fixed it, what still breaks.
+import Figure from './Figure.astro';
+import lineage from '../../data/kimi3/lineage.json';
+
+const items = lineage.milestones;
+const first = items[0];
+---
+
+<Figure interactive wide>
+  <fig-lineage-scale data-items={JSON.stringify(items)}>
+    <p class="fig-label">Step through six architectures (each one fixes the flaw left by the last)</p>
+
+    <div class="timeline" role="group" aria-label="Architecture milestones from GPT-2 to Kimi K3">
+      {
+        items.map((item, i) => (
+          <button
+            type="button"
+            class="btn step-btn"
+            data-idx={i}
+            aria-pressed={i === 0 ? 'true' : 'false'}
+          >
+            <span class="yr">{item.year}</span>
+            <span class="nm">{item.short}</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="sheet card" aria-live="polite">
+      <div class="head">
+        <div>
+          <strong class="title" data-name>{first.name}</strong>
+          <span class="year-tag" data-year>{first.year}</span>
+        </div>
+        <span class="cache-pill" data-cache>{first.cache}</span>
+      </div>
+
+      <div class="trio">
+        <div class="box broke">
+          <span class="k">What broke before</span>
+          <p class="fig-note" data-broke>{first.broke}</p>
+        </div>
+        <div class="box idea">
+          <span class="k">The one new idea</span>
+          <p class="fig-note" data-idea>{first.idea}</p>
+        </div>
+        <div class="box limit">
+          <span class="k">What still breaks</span>
+          <p class="fig-note" data-limit>{first.limit}</p>
+        </div>
+      </div>
+    </div>
+  </fig-lineage-scale>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-lineage-scale {
+    display: block;
+  }
+
+  fig-lineage-scale > * + * {
+    margin-top: 1rem;
+  }
+
+  .timeline {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  @media (max-width: 46rem) {
+    .timeline {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 26rem) {
+    .timeline {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .step-btn {
+    display: grid;
+    gap: 0.15rem;
+    text-align: left;
+    padding: 0.45rem 0.6rem;
+    min-height: 2.9rem;
+  }
+
+  .yr {
+    font-size: 0.75rem;
+    opacity: 0.72;
+  }
+
+  .nm {
+    font-weight: 700;
+    font-size: 0.8125rem;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.4rem 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .title {
+    font-family: var(--font-text);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    margin-right: 0.45rem;
+  }
+
+  .year-tag {
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .cache-pill {
+    font-size: 0.75rem;
+    padding: 0.14em 0.5em;
+    border-radius: 4px;
+    border: 1px solid var(--pen);
+    background: var(--pen-wash);
+    color: var(--pen);
+  }
+
+  .trio {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+  }
+
+  @media (max-width: 42rem) {
+    .trio {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .box {
+    padding: 0.65rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--rule);
+    background: var(--field);
+  }
+
+  .box.broke {
+    background: var(--warn-wash);
+    border-color: color-mix(in oklab, var(--warn) 35%, var(--rule));
+  }
+
+  .box.idea {
+    background: var(--pen-wash);
+    border-color: color-mix(in oklab, var(--pen) 40%, var(--rule));
+  }
+
+  .k {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ink-2);
+    margin-bottom: 0.3rem;
+  }
+
+  .box.broke .k {
+    color: var(--warn);
+  }
+
+  .box.idea .k {
+    color: var(--pen);
+  }
+</style>
+
+<script>
+  interface Milestone {
+    id: string;
+    year: string;
+    name: string;
+    short: string;
+    cache: string;
+    broke: string;
+    idea: string;
+    limit: string;
+  }
+
+  class FigLineageScale extends HTMLElement {
+    items: Milestone[] = [];
+    index = 0;
+
+    connectedCallback() {
+      this.items = JSON.parse(this.dataset.items ?? '[]');
+      this.querySelectorAll<HTMLButtonElement>('[data-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.index = Number(btn.dataset.idx ?? 0);
+          this.draw();
+        });
+      });
+      this.draw();
+    }
+
+    draw() {
+      const item = this.items[this.index] ?? this.items[0];
+      if (!item) return;
+
+      this.querySelectorAll<HTMLButtonElement>('[data-idx]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', Number(btn.dataset.idx) === this.index ? 'true' : 'false');
+      });
+
+      this.querySelector('[data-name]')!.textContent = item.name;
+      this.querySelector('[data-year]')!.textContent = item.year;
+      this.querySelector('[data-cache]')!.textContent = item.cache;
+      this.querySelector('[data-broke]')!.textContent = item.broke;
+      this.querySelector('[data-idea]')!.textContent = item.idea;
+      this.querySelector('[data-limit]')!.textContent = item.limit;
+    }
+  }
+
+  customElements.define('fig-lineage-scale', FigLineageScale);
+</script>

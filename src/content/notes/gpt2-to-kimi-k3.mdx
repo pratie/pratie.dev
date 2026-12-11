@@ -1,0 +1,196 @@
+---
+title: From GPT-2 to Kimi K3, how attention grew up
+short: GPT-2 to Kimi K3
+description: Kimi K3 holds 22,580 GPT-2 models worth of parameters, yet scale is only half the story. The six architectural fixes that turned a growing KV cache into a hybrid, selective memory system.
+date: 2026-12-11
+order: 5
+prereqs:
+  - note: how-llms-work
+    why: Explains tokens, self-attention and the basic transformer block that GPT-2 starts from.
+  - note: inference-engineering/kv-cache
+    why: Shows why saving past keys and values turns long contexts into a GPU memory-bandwidth bottleneck.
+related:
+  - gpt-from-scratch
+  - inference-engineering/prefill-and-decode
+---
+
+import Pipeline from '../../components/figures/Pipeline.astro';
+import LineageScaleFig from '../../components/figures/LineageScaleFig.astro';
+import MemoryBoardFig from '../../components/figures/MemoryBoardFig.astro';
+import ChunkTradeoffFig from '../../components/figures/ChunkTradeoffFig.astro';
+import KimiMacroFig from '../../components/figures/KimiMacroFig.astro';
+import AttnResFig from '../../components/figures/AttnResFig.astro';
+import lineage from '../../data/kimi3/lineage.json';
+import { count } from '../../lib/calcs';
+
+export const sc = lineage.scale;
+
+You could fit about **{count(sc.ratio)}** copies of GPT-2 ({sc.gpt2_params_m} million parameters, released in 2019) inside one **Kimi K3** ({sc.kimi3_params_t} trillion parameters, 2026).
+
+When I saw that number in [Ali Taha's walkthrough on X](https://x.com/ali_taha/status/2081762065392541951), my first question was the obvious one: did we just stack the exact same GPT-2 block taller and wider for seven years, or did the engine inside actually change?
+
+The short answer is no, it is not just scale. Almost every step along the road from GPT-2 to Kimi K3 was invented to fix one concrete memory or speed bug left behind by the step right before it. This note is my own working-through of that whole chain, using one running mental model so each paper clicks into place instead of sounding like alphabet soup.
+
+## Is it just scale?
+
+If you zoom out over seven years of model design, the entire story comes down to **how a model remembers what it has already read**.
+
+Click through the six milestones below before we dive in. Notice the rhythm: every architecture solves one real bottleneck, and immediately exposes the next one.
+
+<LineageScaleFig>
+
+**Architecture lineage summarized from Ali Taha's walkthrough (2019 to 2026).** Parameter counts ({sc.gpt2_params_m}M for GPT-2, {sc.kimi3_params_t}T for Kimi K3, a {count(sc.ratio)}x ratio) and Kimi K3 layer specs follow the published figures in that post.
+
+</LineageScaleFig>
+
+To make all six steps intuitive, forget equations for a second and imagine taking notes while reading a 100,000-word book. You have two completely different ways to keep notes:
+
+1. **A growing filing cabinet:** every time you read a new word, you slip a brand-new folder into the drawer. You never lose anything, because nothing is ever overwritten.
+2. **A single fixed-size whiteboard:** no matter how long the book gets, you only get one board on the wall.
+
+Almost the entire jump from GPT-2 to Kimi K3 is the story of moving from a filing cabinet that got too heavy, to a whiteboard that got too messy, to a smart whiteboard with an eraser and per-topic fade dials, paired with an occasional filing cabinet for exact lookups.
+
+## The growing filing cabinet
+
+GPT-2 ({sc.gpt2_layers} layers, {sc.gpt2_heads} heads, width {sc.gpt2_dim}) is a classic **decoder-only transformer**. Each layer runs softmax self-attention followed by a small feed-forward network (an MLP).
+
+When generating text one token at a time, only the final token's output matters for picking the next word. Without caching, the model would recompute the **key** and **value** vectors of every earlier token on every single step. So we save those past keys and values in GPU memory. That saved list is the **KV cache**, covered in detail in [the KV cache chapter](/inference-engineering/kv-cache).
+
+That filing cabinet gives you crisp recall over every past token. The catch shows up as soon as conversations get long:
+
+- The cache grows linearly with prompt length, written $O(N)$.
+- Every single time the model writes **one** new token, it has to haul all $N$ saved folders out of GPU memory (HBM) just to compute a weighted average.
+
+At small context lengths that is fine. At 100,000 tokens and huge batch sizes, hauling the filing cabinet across memory bandwidth becomes the main wall.
+
+## Replacing the cabinet with a whiteboard
+
+In 2020, **Linear Attention** asked a clever question: why are we forced to keep every past token in a growing list?
+
+The culprit is **softmax**. In standard attention, you multiply the current query $q$ against every past key $k$, and *then* run softmax over all those scores. Because softmax wraps the product of $q$ and $k$, you cannot combine the past keys and values ahead of time. You have to keep them all separate.
+
+Linear attention moves the non-linearity earlier. Instead of exponentiating $q \cdot k$ together, it passes $q$ and $k$ through a simple positive function (like $\text{ELU}(x) + 1$) separately. Once softmax is out of the way, matrix multiplication can be regrouped: instead of keeping a growing list of $N$ keys and values, you fold every new pair straight into **one fixed $D \times D$ matrix $S$** by adding it:
+
+$$S_{\text{new}} = S_{\text{old}} + k^\top v$$
+
+Whether you have read 50 tokens or 500,000 tokens, the whiteboard $S$ never grows. Memory drops from $O(N)$ to $O(1)$.
+
+So why did everyone not switch to linear attention in 2020? Because **a fixed whiteboard with no eraser fills up and turns into mud**.
+
+Play with the three-slot whiteboard below. Start on **Linear (add only)** with the event set to **Move city: Paris -> Tokyo**, then click through **DeltaNet**, **Gated Delta**, and **KDA** to see what each paper fixed.
+
+<MemoryBoardFig>
+
+**Toy 3-slot associative memory built to illustrate the four update rules.** Real heads store high-dimensional key-value vectors in a $D \times D$ matrix, and the exact trade-offs shown here (interference, targeted overwrite, global decay and per-channel decay) are the ones driving each architecture.
+
+</MemoryBoardFig>
+
+Walk through what you just saw in the toy, because this four-step progression is the core of modern linear-attention LLMs:
+
+1. **Linear Attention (add only):** Writing "Tokyo" onto the same key where "Paris" already sits simply adds them together. Once more facts arrive than the matrix dimension $D$ can separate, old and new signals smear into interference.
+2. **DeltaNet (targeted eraser):** Before writing at key $k$, the model first **reads** what is currently stored at that key ($v_{\text{old}} = k S$). Then it computes only the **delta** (the correction, $v_{\text{new}} - v_{\text{old}}$), scales it by a learned write strength $\beta$, and adds that difference back. Old "Paris" gets cancelled out cleanly as "Tokyo" goes in.
+3. **Gated DeltaNet (one wipe dial):** DeltaNet can only erase a fact if a new value arrives at that exact key. What if the conversation switches topics completely? Borrowing from **Mamba-2**, Gated DeltaNet multiplies the whole state by a learned decay number $\alpha$ between 0 and 1 before the delta update. Setting $\alpha = 1$ acts like pure DeltaNet; setting $\alpha = 0$ wipes the board clean. The leftover catch is visible as soon as you drag the slider during a topic shift: one scalar $\alpha$ forces long-term facts and short-lived tone to fade at the exact same speed.
+4. **Kimi Delta Attention / KDA (one dial per channel):** Kimi Linear's big move is turning that single scalar $\alpha$ into a **vector of decay values**, one for every channel across the head dimension. Now a channel tracking a person's name can stay near 0.98 while a channel tracking a local joke fades to 0.25.
+
+## Making the whiteboard fast on GPUs
+
+There is a sneaky engineering catch hidden inside DeltaNet.
+
+Reading one new token at a time during generation (decode) is easy: update $S$ once, read $q S$, done. What about **prefill**, when a user pastes a 10,000-token document all at once?
+
+In standard attention, GPUs chew through all 10,000 tokens in parallel using huge matrix multiplications on their tensor cores. In DeltaNet, token 500 needs to subtract what token 499 just wrote into $S$, which depends on token 498, all the way back to token 1. Written naively as a loop, prefill becomes completely sequential and leaves most of the GPU idle.
+
+The fix (from the chunked DeltaNet work) is **chunking**. Instead of stepping one token at a time, you slice the prompt into chunks of size $C$ (usually 64 or 128 tokens to match GPU matrix-multiply hardware):
+
+- **Inside each chunk**, you re-parameterize the delta corrections so all $C$ tokens compute their interactions together as one parallel masked matrix multiply (just like standard attention, only on a small $C \times C$ block).
+- **Across chunks**, you pass the compact running state $S$ forward from one block to the next.
+
+Toggle the chunk size $C$ below to see why $C = 64$ or $128$ hits the sweet spot between pure FLOPs and real GPU speed.
+
+<ChunkTradeoffFig>
+
+**Illustrative FLOP and step counts for a 512-token prompt with head width $d = 64$.** Following the split in the chunked DeltaNet derivation, total work splits into a fixed state term ($2 L d^2$) and a diagonal chunk term ($2 L C d$).
+
+</ChunkTradeoffFig>
+
+Look at the two extreme ends:
+
+- At **$C = 1$**, you do the fewest possible math operations, yet you force 512 tiny sequential steps in a row, starving the GPU.
+- At **$C = N$**, you have 1 parallel step, which is just ordinary quadratic $O(N^2)$ attention.
+- At **$C = 64$ or $128$**, sequential handoffs drop to a handful while the diagonal blocks stay tiny and feed the GPU's tensor cores at full speed.
+
+## Putting it all together in Kimi K3
+
+Even with per-channel decay and an eraser, a fixed-size whiteboard has a hard mathematical limit: it cannot hold an arbitrary number of exact quotes from 80,000 tokens ago. Eventually something has to get compressed or evicted.
+
+So Kimi K3 does not force a choice between the whiteboard and the filing cabinet. It **interleaves them** in a repeating 4-layer **macrocycle**, stacked **{sc.macrocycles} times** ({sc.total_layers} layers total):
+
+<Pipeline
+  label="One 4-layer Kimi K3 macrocycle (repeated 23 times)"
+  steps={[
+    { label: 'Layer 1', sub: 'KDA (whiteboard)' },
+    { label: 'Layer 2', sub: 'KDA (whiteboard)' },
+    { label: 'Layer 3', sub: 'KDA (whiteboard)' },
+    { label: 'Layer 4', sub: 'Gated MLA (exact recall)' },
+  ]}
+/>
+
+Three out of every four layers run fast, constant-memory **KDA**. Every fourth layer runs **Gated MLA** (Multi-head Latent Attention), a compressed version of full softmax attention that can still pull exact tokens from anywhere in the context, finished with a learned output gate that decides how much of what it found should enter the residual stream.
+
+On top of that 3:1 hybrid attention backbone, Kimi K3 changes the feed-forward (MLP) half of almost every layer into a **latent-space Mixture-of-Experts (MoE)**:
+
+- Instead of waking one massive dense MLP for every word, it keeps **{sc.experts_total} experts** in total: **{sc.experts_shared} shared experts** that run on every token, plus a router that picks just **{sc.experts_active} specialists out of {sc.experts_routed_pool}** for each token.
+- Before the experts run, inputs are projected down into a **compressed latent space** and projected back up afterward, cutting the MoE compute nearly in half.
+- Inside the experts, it swaps the usual SiLU activation for a bounded activation called **SiTU** (which needs a fused GPU kernel in practice, since an unfused PyTorch version runs nearly 3x slower).
+
+Click through the 4-layer cycle and route a few sample tokens below to see both ideas working together.
+
+<KimiMacroFig>
+
+**Kimi K3 macrocycle and MoE counts from the architecture breakdown ({sc.macrocycles} cycles, {sc.kda_per_cycle}:{sc.mla_per_cycle} KDA to Gated MLA, {sc.experts_shared} shared + {sc.experts_active} of {sc.experts_routed_pool} routed experts).** The 32-slot expert map and sample token routes are scaled illustrations showing how sparse routing wakes a small slice of the pool per token.
+
+</KimiMacroFig>
+
+## Attention across depth
+
+There is one last problem that only bites once models grow to nearly a hundred layers tall.
+
+In GPT-2 (and almost every transformer since), each layer simply adds its output straight onto one running sum called the **residual stream**:
+
+$$h_l = h_1 + \sum_{i=1}^{l-1} f_i(h_i)$$
+
+Notice that every earlier layer gets the exact same weight: 1. As the stack reaches 92 layers, two awkward things happen:
+
+1. **Early signals get diluted.** Raw details from layer 3 are buried under eighty layers of later additions.
+2. **Later layers have to shout.** To noticeably shift a huge running sum, deeper layers end up learning larger and larger outputs, which hurts training stability.
+
+Kimi K3 adds **Blockwise AttnRes** (Attention Residuals) to fix this. Instead of summing every earlier layer equally, a later layer learns a small query vector and runs **softmax attention across depth** over earlier layer summaries:
+
+$$h_l = \alpha_0 \cdot h_1 + \sum_{i=1}^{l-1} \alpha_i \cdot f_i(h_i)$$
+
+Doing that at every single layer would be too slow, so Kimi K3 groups layers into blocks of **{sc.attnres_every_layers} layers**, producing **{sc.attnres_blocks} depth blocks** across the network. That adds roughly **{sc.attnres_latency_pct}%** inference latency while delivering about a **{sc.attnres_compute_gain}x** compute advantage.
+
+Compare the equal sum against selective depth retrieval below.
+
+<AttnResFig>
+
+**Illustrative attention weights across Kimi K3's {sc.attnres_blocks} AttnRes blocks (grouped every {sc.attnres_every_layers} layers).** Latency (~{sc.attnres_latency_pct}%) and compute advantage (~{sc.attnres_compute_gain}x) come from the reported Kimi K3 notes; the per-task bar distributions are made up to show how selective depth retrieval differs from an equal sum.
+
+</AttnResFig>
+
+Notice the symmetry. **MLA** rescues information that a fixed-size whiteboard lost across *time* (earlier tokens in the prompt). **AttnRes** rescues information that a plain residual sum diluted across *depth* (earlier layers in the network).
+
+## The real pattern
+
+Coming back to the question at the start: yes, Kimi K3 is {count(sc.ratio)} times bigger than GPT-2, and scale clearly matters.
+
+What actually made the whole progression click for me is how little of it is random complexity. Every single upgrade is answering the same basic systems question: **when memory is finite, how do you decide what to erase, what to fade, and what to retrieve verbatim?**
+
+- **DeltaNet** gave linear memory an eraser.
+- **Gated DeltaNet** and **KDA** gave it selective, per-channel forgetting.
+- **Chunking** let that recurrence run fast on real GPU matrix hardware.
+- **3:1 KDA + Gated MLA** paired fast fixed-size memory with periodic exact lookup.
+- **Latent MoE** added massive capacity without paying dense compute on every token.
+- **Blockwise AttnRes** brought selective retrieval to the depth of the stack itself.
+
+If you want to go straight to the source with the full PyTorch implementations and equations, read [Ali Taha's original article on X](https://x.com/ali_taha/status/2081762065392541951).

@@ -1,0 +1,190 @@
+---
+title: Running Ideogram 4.6 on a rented L4
+short: Ideogram 4.6 on an L4
+description: What is actually inside an open-weight image model, why NF4 made a 38 GB checkpoint fit on a 23 GB Colab L4, and how twelve real renders cost less than two compute units.
+date: 2026-12-11
+order: 4
+prereqs:
+  - note: inference-engineering/other-modalities
+    why: Explains why image generators are denoisers rather than token writers, and what latent space and guidance mean.
+  - note: inference-engineering/quantization
+    why: Explains how storing weights in fewer bits shrinks a model without changing its shape.
+related:
+  - inference-engineering/gpus
+---
+
+import Pipeline from '../../components/figures/Pipeline.astro';
+import BarsFig from '../../components/figures/BarsFig.astro';
+import CalcFig from '../../components/figures/CalcFig.astro';
+import IdeogramAnatomyFig from '../../components/figures/IdeogramAnatomyFig.astro';
+import IdeogramQuantFig from '../../components/figures/IdeogramQuantFig.astro';
+import IdeogramStepFig from '../../components/figures/IdeogramStepFig.astro';
+import IdeogramGalleryFig from '../../components/figures/IdeogramGalleryFig.astro';
+import run from '../../data/ideogram/run.json';
+import { count, span } from '../../lib/calcs';
+
+export const m = run.measured;
+export const s = run.specs;
+export const bf16 = s.variants[0];
+export const fp8 = s.variants[1];
+export const nf4 = s.variants[2];
+export const batchBars = [
+  { label: 'Load weights once (warm cache)', value: m.warm_load_s, text: span(m.warm_load_s), tone: 'warn' },
+  ...m.batch_times_s.map((sec, i) => ({
+    label: `Render ${i + 1} (1344 x 768)`,
+    value: sec,
+    text: `${count(sec, 1)} s`,
+    tone: 'pen',
+  })),
+];
+
+I had {count(m.units_start)} Google Colab compute units sitting in my account and wanted to test something concrete: could I rent a modest cloud GPU from my terminal, run an open-weight image model myself, and actually see where the memory, time and units go?
+
+The model I picked was **Ideogram 4.6 dev**. Ideogram keeps its main web product behind a hosted API, and "dev" is the **open-weight** release they put on Hugging Face so developers can download the weights and run them on their own hardware (Apache 2.0 inference code, with weights free for personal use and for businesses under one million dollars in annual revenue).
+
+Before running it, a lot of the labels felt fuzzy. Why is a 9.3-billion-parameter image model a {bf16.download_gb} GB download? If I download the {nf4.download_gb} GB version instead, am I getting a smaller, weaker model? And how many real images can {count(m.units_start)} Colab units actually produce?
+
+So I ran a live session on a Colab NVIDIA L4, generated {m.images_total} images (including a 10-image Antarctic batch for BulkTranscripts), logged the memory and timings, and wrote everything down here while it was fresh.
+
+## What is inside the box
+
+The first surprise is that an image model is not one neural network. When you download `Ideogram-4.6-dev`, you are pulling **four separate pieces** that hand work off to each other.
+
+<Pipeline
+  label="How a prompt becomes a PNG inside Ideogram 4.6 dev"
+  steps={[
+    { label: 'prompt', sub: 'plain text' },
+    { label: 'Qwen3-VL-8B', sub: 'reads words', href: '#what-is-inside-the-box' },
+    { label: '9.3B DiT', sub: '12 denoising steps', href: '#inside-one-30-second-render' },
+    { label: '168 MB VAE', sub: 'latents to pixels' },
+    { label: 'PNG', sub: '1344 x 768' },
+  ]}
+/>
+
+Think of it like a small studio team. One specialist reads your brief. One artist paints from static. One translator blows the compact sketch up into final pixels. Click through the four blocks below to see how big each piece is and what it does.
+
+<IdeogramAnatomyFig>
+
+**Official architecture of Ideogram 4.6 dev.** Sizes come from Ideogram's release repository (`ideogram-oss/ideogram4.6`). The hatched Magic Prompt LoRA ships inside the repo, and I chose to skip running it on the L4.
+
+</IdeogramAnatomyFig>
+
+That solves the first mystery. People call Ideogram 4.6 a {s.dit_params_b}B model, because the image denoiser (a 34-layer **DiT**, short for Diffusion Transformer) has {s.dit_params_b} billion parameters. But sitting right beside it is a full {s.encoder_params_b}-billion-parameter vision-language model (`{s.encoder_name}`) acting as the text encoder.
+
+At 16 bits (2 bytes) per parameter, {s.dit_params_b}B + {s.encoder_params_b}B already puts you around 35 GB of weights, and adding the {s.lora_size_gb} GB Magic Prompt adapter plus the {s.vae_size_mb} MB **VAE** (variational autoencoder, the decoder that turns compressed math grids back into RGB pixels) brings the full download to **{bf16.download_gb} GB**.
+
+Having an {s.encoder_params_b}B language reader attached to the front is expensive in memory, and it is also the whole reason Ideogram spells words like `BULK TRANSCRIPTS` cleanly across a giant poster. Smaller text encoders often misread long lettering; a full vision-language model already knows how text and layouts work.
+
+## Shrinking 38 GB onto a 23 GB L4
+
+Here was the immediate problem. A Colab L4 gives you **{count(run.gpu.vram_gb)} GB of VRAM** (video memory on the GPU itself, `{count(run.gpu.vram_mib)} MiB` reported by `nvidia-smi`). The official full-precision checkpoint is **{bf16.download_gb} GB**. It will not even load onto one L4.
+
+This is where **quantization** comes in. It is easy to confuse quantization with downloading a smaller, weaker model. They are completely different things.
+
+- A **shrunk model** removes layers or neurons. It has a smaller brain.
+- A **quantized model** keeps the exact same {s.dit_params_b}B + {s.encoder_params_b}B architecture and stores each weight number with fewer bits of precision.
+
+Think of an uncompressed studio WAV file versus a clean high-bitrate MP3. Same song, same instruments, much smaller file.
+
+Ideogram publishes three official builds of the exact same weights: **BF16** (16 bits per weight, {bf16.download_gb} GB), **FP8** (8 bits, {fp8.download_gb} GB), and **NF4** (4-bit NormalFloat via `bitsandbytes`, {nf4.download_gb} GB). Switch between all three below to watch what happens to the bits and to the L4 memory tank.
+
+<IdeogramQuantFig>
+
+**Model sizes from Ideogram's release table; NF4 VRAM measured live on a Colab NVIDIA L4.** BF16 and FP8 memory bars are estimates from checkpoint sizes, while the NF4 split ({m.vram_loaded_gb} GB loaded, {m.vram_peak_gb} GB peak, {m.vram_headroom_gb} GB free) comes directly from `nvidia-smi` during my session.
+
+</IdeogramQuantFig>
+
+Start on **BF16** and the red bar overflows the tank immediately. Switch to **FP8** and it fits, barely, leaving almost no spare memory for the temporary math the GPU creates while drawing. Switch to **NF4** and everything clicks: the download drops from {bf16.download_gb} GB to {nf4.download_gb} GB, it sits at **{m.vram_loaded_gb} GB** once loaded, spikes to **{m.vram_peak_gb} GB** at peak denoising, and still leaves **{m.vram_headroom_gb} GB** of safety margin.
+
+That is why I picked `ideogram-ai/Ideogram-4.6-dev-nf4` for the L4.
+
+## Inside one 30-second render
+
+Even after fitting the weights onto an L4, I expected a 9.3B image model to crawl. Instead, every single `1344 x 768` widescreen image finished in about **{count(m.avg_image_s, 1)} seconds**.
+
+Why was it so quick? Because of how image models spend their time, as covered in [chapter 12 of the inference series](/inference-engineering/other-modalities#image-generation).
+
+A classic diffusion model takes around 50 denoising steps, and on every step it runs the denoiser **twice** using a trick called **CFG** (classifier-free guidance): once looking at your prompt, once ignoring it, then steering away from the unprompted version. Fifty steps means **100 full passes** through the denoiser.
+
+Ideogram 4.6 is trained to be **CFG-free** and uses a **flow-matching** schedule tuned for just **{s.steps} steps**. One pass per step, {s.steps} passes total. That is over eight times fewer passes through the giant 9.3B transformer. Step through one complete render below.
+
+<IdeogramStepFig>
+
+**Stage breakdown for one 1344 x 768 NF4 render on the L4.** Total time ({count(m.avg_image_s, 1)} s average across 10 runs) and peak VRAM ({m.vram_peak_gb} GB) are measured; individual stage sub-timings are approximate splits of that measured wall-clock total.
+
+</IdeogramStepFig>
+
+Notice where the peak memory comes from. While idle, the loaded model uses {m.vram_loaded_gb} GB. During the 12 denoising passes, the GPU also has to hold intermediate activations across the full widescreen latent grid, pushing usage up by {count(m.vram_peak_gb - m.vram_loaded_gb, 1)} GB to {m.vram_peak_gb} GB. Once the 12th pass ends and the tiny VAE decodes the image, memory drops right back down.
+
+## How the Colab run worked
+
+I did not open a notebook in the browser at all. Google's official `colab` CLI (`google-colab-cli`) lets you rent and control a Colab VM straight from a local terminal, and it supports SSH for long-running scripts.
+
+<Pipeline
+  label="Remote L4 workflow from my Mac terminal"
+  steps={[
+    { label: 'colab new --gpu L4', sub: 'rent 23 GB L4' },
+    { label: 'HF download', sub: '14 GB NF4 once' },
+    { label: 'colab ssh', sub: 'run 10-image loop' },
+    { label: 'colab download', sub: 'pull zip locally' },
+    { label: 'colab stop', sub: 'back to 0.00/hr' },
+  ]}
+/>
+
+One practical detail tripped me up on the first attempt. Sending a long model load through the Jupyter kernel (`colab exec`) hit the CLI's default 30-second silence timeout while weights were loading. Running the Python script directly over `colab ssh` avoided the kernel wrapper completely, streamed unbuffered logs, and ran cleanly from start to finish.
+
+Here are five of the real images the L4 produced during that session, straight from `Ideogram-4.6-dev-nf4` with no extra upscaling or post-editing.
+
+<IdeogramGalleryFig>
+
+**Actual outputs generated on my Colab L4 with `ideogram-ai/Ideogram-4.6-dev-nf4`.** Every image ran in 12 CFG-free steps with Magic Prompt turned off. Render times are wall-clock seconds logged by the script on the VM.
+
+</IdeogramGalleryFig>
+
+Even at 4-bit NF4 quantization, every single render spelled `BULK TRANSCRIPTS` and `IDEOGRAM 4.6` cleanly with sharp edges and realistic lighting.
+
+## Where the compute units went
+
+Before starting, my balance was **{count(m.units_start, 2)} compute units**. After roughly **{count(m.session_minutes, 1)} minutes** of live L4 time (installing packages, downloading the 14 GB checkpoint, running a sanity check, testing one standalone render, and running the full 10-image Antarctic batch) and terminating the VM with `colab stop`, my balance was **{count(m.units_end, 2)} compute units**.
+
+That is **{count(m.units_spent, 2)} units spent** for {m.images_total} high-resolution images, which works out to roughly **{count(m.units_per_hour, 1)} compute units per hour** on an L4 during that run.
+
+Look closely at the timing log from the 10-image batch, though. One bar dwarfs all the others.
+
+<BarsFig
+  label="Measured wall-clock time on the Colab L4 (10-image batch)"
+  rows={batchBars}
+>
+
+**Measured timings from my 10-image Antarctic script (`run_antarctic_10.py`) on a Colab L4.** Once the pipeline finished loading in {span(m.warm_load_s)}, all {m.batch_count} images took {span(m.batch_total_s)} combined (between {count(Math.min(...m.batch_times_s), 1)} s and {count(Math.max(...m.batch_times_s), 1)} s each).
+
+</BarsFig>
+
+That single red bar is the biggest practical lesson of self-hosted inference. Loading the pipeline from disk into GPU memory took **{span(m.warm_load_s)}**. Generating one image took **{count(m.avg_image_s, 1)} seconds**.
+
+If you start a script, load the model, render **one** image, and exit, you spend 84% of your rented GPU time just loading weights. If you keep the model warm in memory and loop over **10, 50, or 100 prompts**, that two-and-a-half-minute load cost gets split across the whole batch and basically disappears.
+
+Drag the **Images per batch** slider below from 1 up to 100 to see how dramatically batching changes what your remaining {count(m.units_end, 2)} compute units can buy.
+
+<CalcFig
+  calc="colabBatch"
+  inputs={[
+    { id: 'batch', label: 'Images per batch', value: 10, min: 1, max: 200, step: 1 },
+    { id: 'units', label: 'Compute units to spend', value: 198, min: 2, max: 200, step: 2 },
+    { id: 'rate', label: 'Colab L4 rate', value: 2.5, min: 2.0, max: 5.0, step: 0.5, unit: ' u/hr' },
+  ]}
+>
+
+**Arithmetic grounded in my measured L4 timings ({span(m.warm_load_s)} load, {count(m.avg_image_s, 1)} s per image, {count(m.units_per_hour, 1)} units/hr observed).** Colab unit rates vary with demand, so slide the rate up to 4.5 or 5.0 to check peak-hour worst cases.
+
+</CalcFig>
+
+At 1 image per load, {count(m.units_end)} units only gets you around 1,600 images. Keep the model loaded in batches of 100 and the exact same balance jumps past **9,000 images** (roughly {count(m.images_per_unit_warm, 0)} images per compute unit, or about {m.images_per_hour_warm} images per hour).
+
+## What surprised me
+
+Three things stuck with me after actually running this instead of reading spec sheets:
+
+- **Most of the size is not the painter.** Almost half the model parameters live inside the `Qwen3-VL-8B` text reader, and that is why modern open image models finally spell words cleanly.
+- **4-bit quantization is absurdly practical for image diffusion.** Dropping Ideogram 4.6 from {bf16.download_gb} GB BF16 down to {nf4.download_gb} GB NF4 kept typography razor sharp while fitting comfortably inside a {count(run.gpu.vram_gb)} GB L4 with {m.vram_headroom_gb} GB to spare.
+- **Idle time and reloads cost more than inference.** The L4 only needed {count(m.avg_image_s, 1)} seconds per render. The real discipline is batching prompts into a single warm loop and running `colab stop` the moment your files finish downloading.

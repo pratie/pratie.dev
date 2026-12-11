@@ -1,0 +1,240 @@
+---
+// Interactive 30-second render stepper: watch what happens across one Ideogram 4.6 pass on the L4.
+import Figure from './Figure.astro';
+
+const stages = [
+  {
+    id: 'encode',
+    label: '1. Read prompt',
+    time: '~1.5 s',
+    vram: '12.6 GB',
+    vramPct: 54.8,
+    doneSteps: 0,
+    note: 'Qwen3-VL-8B reads the prompt text once and pulls conditioning vectors from 13 internal layers. Every letter of BULK TRANSCRIPTS is encoded here before a single pixel is drawn.',
+  },
+  {
+    id: 'early',
+    label: '2. Steps 1 to 6',
+    time: '~13.5 s',
+    vram: '17.3 GB peak',
+    vramPct: 75.0,
+    doneSteps: 6,
+    note: 'The 9.3B DiT denoiser starts from pure random static in latent space. In the first 6 passes it locks in the Antarctic horizon, the blast direction and the giant letter positions. Because Ideogram 4.6 is CFG-free, each step is 1 pass instead of 2.',
+  },
+  {
+    id: 'late',
+    label: '3. Steps 7 to 12',
+    time: '~13.5 s',
+    vram: '17.3 GB peak',
+    vramPct: 75.0,
+    doneSteps: 12,
+    note: 'The final 6 passes sharpen ice shards, specular lighting and crisp letter edges. At 12 total passes, Ideogram 4.6 runs 8.3 times fewer denoiser passes than a classic 50-step model with guidance (100 passes).',
+  },
+  {
+    id: 'decode',
+    label: '4. Decode PNG',
+    time: '~1.0 s',
+    vram: '11.8 GB',
+    vramPct: 51.3,
+    doneSteps: 12,
+    note: 'The 168 MB VAE runs once to turn the finished latent grid into a 1344 x 768 RGB image and writes the PNG to disk. Total wall-clock time on the L4: 29.5 seconds on average.',
+  },
+];
+
+const steps = Array.from({ length: 12 }, (_, i) => i + 1);
+---
+
+<Figure interactive wide>
+  <fig-ideogram-steps data-stages={JSON.stringify(stages)}>
+    <div class="fig-row">
+      <button type="button" class="btn primary" data-next>Next stage</button>
+      <div class="fig-controls" role="group" aria-label="Render stages">
+        {
+          stages.map((s, idx) => (
+            <button type="button" class="btn" data-stage={idx} aria-pressed={idx === 0 ? 'true' : 'false'}>
+              {s.label}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="meta-bar">
+        <span>Stage time <strong data-time>{stages[0].time}</strong></span>
+        <span>L4 VRAM <strong class="pen" data-vram>{stages[0].vram}</strong></span>
+      </div>
+
+      <div class="strip-wrap">
+        <span class="fig-label">12 CFG-free denoiser passes (1 pass per step)</span>
+        <div class="step-strip" aria-hidden="true">
+          {
+            steps.map((n) => (
+              <span class="step-cell" data-step={n}>
+                {n}
+              </span>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="bars compare">
+        <div class="bar-row wide">
+          <span class="name">Classic 50-step model (with CFG)</span>
+          <span class="bar-track"><span class="bar-fill" style="--p:1" /></span>
+          <span class="val">100 passes</span>
+        </div>
+        <div class="bar-row wide is-pen">
+          <span class="name">Ideogram 4.6 dev (CFG-free)</span>
+          <span class="bar-track"><span class="bar-fill" style="--p:0.12" /></span>
+          <span class="val">12 passes</span>
+        </div>
+      </div>
+
+      <p class="fig-note-sub" data-doing aria-live="polite">{stages[0].note}</p>
+    </div>
+  </fig-ideogram-steps>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-ideogram-steps {
+    display: block;
+  }
+
+  fig-ideogram-steps > * + * {
+    margin-top: 1rem;
+  }
+
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+    padding-bottom: 0.75rem;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .meta-bar strong {
+    font-family: var(--font-mono);
+    color: var(--ink);
+    margin-left: 0.3rem;
+  }
+
+  .meta-bar strong.pen {
+    color: var(--pen);
+  }
+
+  .strip-wrap {
+    margin-top: 0.8rem;
+  }
+
+  .step-strip {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+    margin-top: 0.45rem;
+  }
+
+  @media (max-width: 34rem) {
+    .step-strip {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  .step-cell {
+    display: grid;
+    place-items: center;
+    height: 1.9rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 4px,
+      color-mix(in oklab, var(--ink) 8%, transparent) 4px 5px
+    );
+    transition:
+      background-color 0.25s,
+      color 0.25s;
+  }
+
+  .step-cell.done {
+    background: var(--pen);
+    color: var(--paper);
+    font-weight: 700;
+    box-shadow: none;
+  }
+
+  .step-cell.active {
+    background: var(--mark);
+    color: var(--on-mark);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  .compare {
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+  }
+</style>
+
+<script>
+  interface Stage {
+    id: string;
+    label: string;
+    time: string;
+    vram: string;
+    vramPct: number;
+    doneSteps: number;
+    note: string;
+  }
+
+  class FigIdeogramSteps extends HTMLElement {
+    stages: Stage[] = [];
+    index = 0;
+
+    connectedCallback() {
+      this.stages = JSON.parse(this.dataset.stages ?? '[]');
+      this.querySelectorAll<HTMLButtonElement>('[data-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.index = Number(btn.dataset.stage ?? 0);
+          this.draw();
+        });
+      });
+      this.querySelector<HTMLButtonElement>('[data-next]')?.addEventListener('click', () => {
+        this.index = (this.index + 1) % this.stages.length;
+        this.draw();
+      });
+      this.draw();
+    }
+
+    draw() {
+      const s = this.stages[this.index] ?? this.stages[0];
+      if (!s) return;
+
+      this.querySelectorAll<HTMLButtonElement>('[data-stage]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', Number(btn.dataset.stage) === this.index ? 'true' : 'false');
+      });
+
+      this.querySelector('[data-time]')!.textContent = s.time;
+      this.querySelector('[data-vram]')!.textContent = s.vram;
+      this.querySelector('[data-doing]')!.textContent = s.note;
+
+      this.querySelectorAll<HTMLElement>('[data-step]').forEach((cell) => {
+        const n = Number(cell.dataset.step ?? 0);
+        const isLateActive = s.id === 'late' && n >= 7 && n <= 12;
+        const isEarlyActive = s.id === 'early' && n >= 1 && n <= 6;
+        cell.classList.toggle('active', isEarlyActive || isLateActive);
+        cell.classList.toggle('done', !isEarlyActive && !isLateActive && n <= s.doneSteps);
+      });
+    }
+  }
+
+  customElements.define('fig-ideogram-steps', FigIdeogramSteps);
+</script>

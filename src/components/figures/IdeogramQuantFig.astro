@@ -1,0 +1,370 @@
+---
+// Interactive quantization + Colab L4 23 GB VRAM tank for Ideogram 4.6 dev (BF16 vs FP8 vs NF4).
+import Figure from './Figure.astro';
+import run from '../../data/ideogram/run.json';
+
+const variants = run.specs.variants;
+const vram = run.gpu.vram_gb;
+const initial = variants[0]; // start on full BF16 to show why it overflows an L4, then switch to FP8 / NF4
+const bitSlots = Array.from({ length: 16 }, (_, i) => i);
+---
+
+<Figure interactive wide>
+  <fig-ideogram-quant data-variants={JSON.stringify(variants)} data-vram={String(vram)}>
+    <div class="fig-row">
+      <p class="fig-label">Pick a weight format for the same 9.3B + 8B model</p>
+      <div class="fig-controls" role="group" aria-label="Weight quantization format">
+        {
+          variants.map((v) => (
+            <button
+              type="button"
+              class="btn"
+              data-variant={v.id}
+              aria-pressed={v.id === initial.id ? 'true' : 'false'}
+            >
+              {v.short} ({v.download_gb} GB)
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="bit-row">
+        <span class="fig-label">Bits stored per weight</span>
+        <div class="bits" data-bits aria-hidden="true">
+          {
+            bitSlots.map((i) => (
+              <span class:list={['bit', { off: i >= initial.bits }]} data-bit={i} />
+            ))
+          }
+        </div>
+        <strong class="bit-count" data-bit-count>{initial.bits} bits</strong>
+      </div>
+
+      <div class="tank-section">
+        <div class="tank-head">
+          <span class="fig-note t-title" data-title>Colab NVIDIA L4 memory ({vram.toFixed(0)} GB)</span>
+          <span class="badge no" data-badge>Overflows L4 (+{(initial.loaded_gb - vram).toFixed(1)} GB)</span>
+        </div>
+
+        <div class="tank" aria-label="L4 GPU memory usage">
+          <span class="seg weights over" data-seg-w style="width: 100.0%" />
+          <span class="seg peak" data-seg-p style="width: 0%" />
+          <span class="seg free" data-seg-f style="width: 0%" />
+        </div>
+
+        <div class="legend">
+          <span class="leg"><i class="sw weights over" data-sw-w />Loaded weights <b data-loaded>{initial.loaded_gb.toFixed(1)} GB</b></span>
+          <span class="leg"><i class="sw peak" />Denoising peak <b data-peak>+{(initial.peak_gb - initial.loaded_gb).toFixed(1)} GB</b></span>
+          <span class="leg"><i class="sw free" />Headroom <b data-free>0 GB (OOM)</b></span>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div>
+          <span class="m-label">Hugging Face download</span>
+          <strong class="m-val" data-dl>{initial.download_gb} GB</strong>
+        </div>
+        <div>
+          <span class="m-label">Peak VRAM (1344 x 768)</span>
+          <strong class="m-val warn" data-peak-total>~{initial.peak_gb.toFixed(1)} GB</strong>
+        </div>
+        <div>
+          <span class="m-label">Fits one Colab L4?</span>
+          <strong class="m-val warn" data-fits>No (needs 48 GB+)</strong>
+        </div>
+      </div>
+
+      <p class="fig-note-sub" data-verdict aria-live="polite">{initial.summary}</p>
+    </div>
+  </fig-ideogram-quant>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-ideogram-quant {
+    display: block;
+  }
+
+  fig-ideogram-quant > * + * {
+    margin-top: 1rem;
+  }
+
+  .bit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.85rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .bits {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 2px;
+    flex: 1 1 11rem;
+    max-width: 18rem;
+  }
+
+  .bit {
+    height: 1.05rem;
+    border-radius: 2px;
+    background: var(--pen);
+    transition: background-color 0.2s;
+  }
+
+  .bit.off {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 3px,
+      color-mix(in oklab, var(--ink) 13%, transparent) 3px 4px
+    );
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+
+  .bit-count {
+    font-size: 0.8125rem;
+    color: var(--pen);
+    min-width: 4.5rem;
+    text-align: right;
+  }
+
+  .tank-section {
+    margin-top: 0.85rem;
+  }
+
+  .tank-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .t-title {
+    font-weight: 700;
+  }
+
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.12em 0.48em;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+  }
+
+  .badge.ok {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+    color: var(--pen);
+  }
+
+  .badge.tight {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+    color: var(--ink);
+  }
+
+  .badge.no {
+    background: var(--warn-wash);
+    border-color: var(--warn);
+    color: var(--warn);
+    font-weight: 700;
+  }
+
+  .tank {
+    display: flex;
+    height: 1.9rem;
+    margin-top: 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--field);
+  }
+
+  .seg {
+    height: 100%;
+    transition: width 0.35s var(--ease);
+  }
+
+  .seg.weights,
+  .sw.weights {
+    background: var(--pen);
+  }
+
+  .seg.weights.over,
+  .sw.weights.over {
+    background: var(--warn);
+  }
+
+  .seg.peak,
+  .sw.peak {
+    background: var(--mark);
+  }
+
+  .seg.free,
+  .sw.free {
+    background: var(--paper);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    margin-top: 0.6rem;
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  .leg {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .leg b {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--ink);
+  }
+
+  .sw {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    border: 1px solid var(--rule);
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  @media (max-width: 34rem) {
+    .metrics {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .m-label {
+    display: block;
+    font-family: var(--font-text);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .m-val {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .m-val.pen {
+    color: var(--pen);
+  }
+
+  .m-val.warn {
+    color: var(--warn);
+  }
+</style>
+
+<script>
+  interface Variant {
+    id: string;
+    short: string;
+    label: string;
+    bits: number;
+    download_gb: number;
+    loaded_gb: number;
+    peak_gb: number;
+    fits_l4: boolean;
+    measured: boolean;
+    summary: string;
+  }
+
+  class FigIdeogramQuant extends HTMLElement {
+    variants: Variant[] = [];
+    vram = 23;
+    current = 'bf16';
+
+    connectedCallback() {
+      this.variants = JSON.parse(this.dataset.variants ?? '[]');
+      this.vram = Number(this.dataset.vram ?? 23);
+      this.querySelectorAll<HTMLButtonElement>('[data-variant]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.current = btn.dataset.variant ?? 'nf4';
+          this.draw();
+        });
+      });
+      this.draw();
+    }
+
+    draw() {
+      const v = this.variants.find((item) => item.id === this.current) ?? this.variants[0];
+      if (!v) return;
+
+      this.querySelectorAll<HTMLButtonElement>('[data-variant]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.variant === v.id ? 'true' : 'false');
+      });
+
+      this.querySelectorAll<HTMLElement>('[data-bit]').forEach((cell) => {
+        const idx = Number(cell.dataset.bit ?? 0);
+        cell.classList.toggle('off', idx >= v.bits);
+      });
+      this.querySelector('[data-bit-count]')!.textContent = `${v.bits} bits`;
+
+      const over = !v.fits_l4;
+      const overhead = Math.max(0, v.peak_gb - v.loaded_gb);
+      const free = Math.max(0, this.vram - v.peak_gb);
+      const wPct = Math.min(100, (v.loaded_gb / this.vram) * 100);
+      const pPct = over ? 0 : Math.min(100 - wPct, (overhead / this.vram) * 100);
+      const fPct = over ? 0 : Math.max(0, 100 - wPct - pPct);
+
+      const segW = this.querySelector<HTMLElement>('[data-seg-w]')!;
+      const segP = this.querySelector<HTMLElement>('[data-seg-p]')!;
+      const segF = this.querySelector<HTMLElement>('[data-seg-f]')!;
+      const swW = this.querySelector<HTMLElement>('[data-sw-w]')!;
+
+      segW.classList.toggle('over', over);
+      swW.classList.toggle('over', over);
+      segW.style.width = `${wPct.toFixed(1)}%`;
+      segP.style.width = `${pPct.toFixed(1)}%`;
+      segF.style.width = `${fPct.toFixed(1)}%`;
+
+      const badge = this.querySelector('[data-badge]')!;
+      badge.className = 'badge ' + (over ? 'no' : v.measured ? 'ok' : 'tight');
+      badge.textContent = over
+        ? `Overflows L4 (+${(v.loaded_gb - this.vram).toFixed(1)} GB)`
+        : v.measured
+          ? `Measured on my L4 · ${free.toFixed(1)} GB free`
+          : `Estimated · tight (${free.toFixed(1)} GB free)`;
+
+      this.querySelector('[data-loaded]')!.textContent = `${v.loaded_gb.toFixed(1)} GB`;
+      this.querySelector('[data-peak]')!.textContent = `+${overhead.toFixed(1)} GB`;
+      this.querySelector('[data-free]')!.textContent = over ? '0 GB (OOM)' : `${free.toFixed(1)} GB`;
+      this.querySelector('[data-dl]')!.textContent = `${v.download_gb} GB`;
+
+      const peakTotal = this.querySelector('[data-peak-total]')!;
+      peakTotal.textContent = `~${v.peak_gb.toFixed(1)} GB`;
+      if (v.measured) peakTotal.textContent = `${v.peak_gb.toFixed(1)} GB`;
+      peakTotal.className = 'm-val ' + (over ? 'warn' : 'pen');
+
+      const fitsEl = this.querySelector('[data-fits]')!;
+      fitsEl.textContent = over ? 'No (needs 48 GB+)' : v.measured ? 'Yes (comfortable)' : 'Yes (tight)';
+      fitsEl.className = 'm-val ' + (over ? 'warn' : 'pen');
+
+      this.querySelector('[data-verdict]')!.textContent = v.summary;
+    }
+  }
+
+  customElements.define('fig-ideogram-quant', FigIdeogramQuant);
+</script>

@@ -1,0 +1,204 @@
+---
+// Interactive 4-piece anatomy of Ideogram 4.6 dev: click any block to see its job and size.
+import Figure from './Figure.astro';
+import run from '../../data/ideogram/run.json';
+
+const parts = run.specs.parts;
+const first = parts[1]; // highlight the 9.3B DiT denoiser first
+---
+
+<Figure interactive wide>
+  <fig-ideogram-anatomy data-parts={JSON.stringify(parts)}>
+    <p class="fig-label">Click a piece inside Ideogram 4.6 dev (4 components bundled in one repo)</p>
+
+    <div class="blocks" role="group" aria-label="Components inside Ideogram 4.6 dev">
+      {
+        parts.map((part) => {
+          const active = part.id === first.id;
+          return (
+            <button
+              type="button"
+              class:list={['block', { skipped: !part.used }]}
+              style={`--w:${Math.max(14, part.share)}`}
+              data-part={part.id}
+              aria-pressed={active ? 'true' : 'false'}
+            >
+              <span class="b-name">{part.name}</span>
+              <span class="b-size">{part.size}</span>
+              <span class="b-tag">{part.used ? 'Ran on L4' : 'Skipped'}</span>
+            </button>
+          );
+        })
+      }
+    </div>
+
+    <div class="sheet detail" aria-live="polite">
+      <div class="detail-head">
+        <div>
+          <strong class="d-title" data-name>{first.name}</strong>
+          <span class="d-model" data-model>{first.model}</span>
+        </div>
+        <span class="d-pill" data-pill>{first.size} · Ran on L4</span>
+      </div>
+      <p class="fig-note d-role" data-role>{first.role}</p>
+    </div>
+  </fig-ideogram-anatomy>
+  <Fragment slot="caption"><slot /></Fragment>
+</Figure>
+
+<style>
+  fig-ideogram-anatomy {
+    display: block;
+  }
+
+  fig-ideogram-anatomy > * + * {
+    margin-top: 1rem;
+  }
+
+  .blocks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .block {
+    flex: var(--w, 25) 1 8.5rem;
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+    text-align: left;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  .block:hover {
+    background: var(--pen-wash);
+  }
+
+  .block.skipped {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--paper) 0 5px,
+      color-mix(in oklab, var(--ink) 6%, var(--paper)) 5px 6px
+    );
+  }
+
+  .block[aria-pressed='true'] {
+    border-color: var(--pen);
+    box-shadow:
+      inset 0 0 0 1px var(--pen),
+      0 0 0 1px var(--pen);
+    background: var(--pen-wash);
+  }
+
+  .b-name {
+    font-family: var(--font-text);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    line-height: 1.25;
+  }
+
+  .b-size {
+    font-size: 0.8125rem;
+    color: var(--pen);
+    font-weight: 700;
+  }
+
+  .b-tag {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  .detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .d-title {
+    font-family: var(--font-text);
+    font-size: 1rem;
+    font-weight: 700;
+    margin-right: 0.5rem;
+  }
+
+  .d-model {
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .d-pill {
+    font-size: 0.75rem;
+    padding: 0.12em 0.5em;
+    border-radius: 4px;
+    border: 1px solid var(--pen);
+    background: var(--pen-wash);
+    color: var(--pen);
+  }
+
+  .d-pill.is-skipped {
+    border-color: var(--rule);
+    background: var(--field);
+    color: var(--ink-2);
+  }
+
+  .d-role {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--rule);
+  }
+</style>
+
+<script>
+  interface Part {
+    id: string;
+    name: string;
+    model: string;
+    size: string;
+    used: boolean;
+    role: string;
+  }
+
+  class FigIdeogramAnatomy extends HTMLElement {
+    parts: Part[] = [];
+    selected = 'dit';
+
+    connectedCallback() {
+      this.parts = JSON.parse(this.dataset.parts ?? '[]');
+      this.querySelectorAll<HTMLButtonElement>('[data-part]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.selected = btn.dataset.part ?? 'dit';
+          this.draw();
+        });
+      });
+      this.draw();
+    }
+
+    draw() {
+      const part = this.parts.find((p) => p.id === this.selected) ?? this.parts[0];
+      if (!part) return;
+      this.querySelectorAll<HTMLButtonElement>('[data-part]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.part === part.id ? 'true' : 'false');
+      });
+      this.querySelector('[data-name]')!.textContent = part.name;
+      this.querySelector('[data-model]')!.textContent = part.model;
+      const pill = this.querySelector('[data-pill]')!;
+      pill.textContent = `${part.size} · ${part.used ? 'Ran on L4' : 'Skipped on L4'}`;
+      pill.classList.toggle('is-skipped', !part.used);
+      this.querySelector('[data-role]')!.textContent = part.role;
+    }
+  }
+
+  customElements.define('fig-ideogram-anatomy', FigIdeogramAnatomy);
+</script>

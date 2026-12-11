@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-11",
+  "repo": "ideogram-ai/Ideogram-4.6-dev-nf4",
+  "gpu": {
+    "name": "NVIDIA L4",
+    "vram_mib": 23034,
+    "vram_gb": 23.0,
+    "ram_gib": 52,
+    "disk_gb": 236
+  },
+  "specs": {
+    "dit_params_b": 9.3,
+    "dit_layers": 34,
+    "encoder_name": "Qwen3-VL-8B-Instruct",
+    "encoder_params_b": 8.0,
+    "encoder_layers_read": 13,
+    "lora_size_gb": 2.9,
+    "vae_size_mb": 168,
+    "steps": 12,
+    "passes_per_step": 1,
+    "variants": [
+      {
+        "id": "bf16",
+        "short": "BF16",
+        "label": "BF16 (full precision)",
+        "bits": 16,
+        "download_gb": 38,
+        "loaded_gb": 35.1,
+        "peak_gb": 41.2,
+        "fits_l4": false,
+        "measured": false,
+        "summary": "Official full-precision weights. At 38 GB on disk it overflows a 23 GB L4 before the first step even starts, so you need a 48 GB+ GPU such as an A100 80 GB or RTX 6000 Ada."
+      },
+      {
+        "id": "fp8",
+        "short": "FP8",
+        "label": "FP8 (8-bit)",
+        "bits": 8,
+        "download_gb": 21,
+        "loaded_gb": 18.5,
+        "peak_gb": 22.4,
+        "fits_l4": true,
+        "measured": false,
+        "summary": "Half the bits of BF16, shrinking the download to 21 GB. It fits on a 23 GB L4, but leaves almost no breathing room once denoising activations and wider frames kick in."
+      },
+      {
+        "id": "nf4",
+        "short": "NF4",
+        "label": "NF4 (4-bit, what I ran)",
+        "bits": 4,
+        "download_gb": 14,
+        "loaded_gb": 11.2,
+        "peak_gb": 17.3,
+        "fits_l4": true,
+        "measured": true,
+        "summary": "4-bit NormalFloat quantization via bitsandbytes. Measured live on my Colab L4: 11.2 GB once loaded, 17.3 GB at peak denoising, leaving 5.8 GB of spare VRAM."
+      }
+    ],
+    "parts": [
+      {
+        "id": "encoder",
+        "name": "Text encoder",
+        "model": "Qwen3-VL-8B",
+        "size": "8.0B params",
+        "share": 42,
+        "used": true,
+        "role": "Reads your prompt and any reference photos, pulling features from 13 internal layers. Having a full 8B vision-language reader is why letters like BULK TRANSCRIPTS come out spelled cleanly."
+      },
+      {
+        "id": "dit",
+        "name": "Denoiser (DiT)",
+        "model": "34-layer single-stream DiT",
+        "size": "9.3B params",
+        "share": 48,
+        "used": true,
+        "role": "The actual image generator. Starts from pure static in latent space and refines the whole picture over 12 flow-matching passes, with no guidance double-pass."
+      },
+      {
+        "id": "lora",
+        "name": "Magic prompt LoRA",
+        "model": "Optional Qwen3-VL adapter",
+        "size": "2.9 GB",
+        "share": 8,
+        "used": false,
+        "role": "Bundled adapter that rewrites short prompts into structured JSON captions. I skipped running it and wrote detailed prompts directly so each render stayed around 30 seconds."
+      },
+      {
+        "id": "vae",
+        "name": "Pixel decoder (VAE)",
+        "model": "Flux2-layout VAE",
+        "size": "168 MB",
+        "share": 2,
+        "used": true,
+        "role": "Runs once at the very end to unpack the small finished latent grid into a full 1344 x 768 RGB image."
+      }
+    ]
+  },
+  "measured": {
+    "vram_loaded_mib": 11206,
+    "vram_peak_mib": 17264,
+    "vram_loaded_gb": 11.2,
+    "vram_peak_gb": 17.3,
+    "vram_headroom_gb": 5.8,
+    "cold_load_s": 166.2,
+    "warm_load_s": 150.0,
+    "first_test_s": 30.6,
+    "batch_count": 10,
+    "batch_total_s": 294.9,
+    "avg_image_s": 29.5,
+    "batch_times_s": [30.7, 28.8, 28.9, 29.3, 29.3, 29.4, 29.4, 29.7, 29.7, 29.7],
+    "session_minutes": 46.5,
+    "images_total": 12,
+    "units_start": 200.0,
+    "units_end": 198.06,
+    "units_spent": 1.94,
+    "units_per_hour": 2.5,
+    "images_per_hour_warm": 122,
+    "images_per_unit_warm": 48.8
+  },
+  "gallery": [
+    {
+      "id": "glacier",
+      "src": "/images/ideogram/01-glacier-calving.jpg",
+      "title": "Glacier calving explosion",
+      "size": "1344 x 768",
+      "seed": 101,
+      "seconds": 30.7,
+      "note": "First image in the 10-render Antarctic batch. Bold 3D frosted letters cut straight across a calving glacier shockwave."
+    },
+    {
+      "id": "dawn",
+      "src": "/images/ideogram/05-polar-dawn.jpg",
+      "title": "Polar dawn ice shelf",
+      "size": "1344 x 768",
+      "seed": 505,
+      "seconds": 29.3,
+      "note": "Low golden-hour sunbeams behind a fracturing shelf, showing clean kerning across fifteen uppercase letters."
+    },
+    {
+      "id": "aurora",
+      "src": "/images/ideogram/06-aurora-blast.jpg",
+      "title": "Aurora Australis ridge",
+      "size": "1344 x 768",
+      "seed": 606,
+      "seconds": 29.4,
+      "note": "Nighttime Antarctic ridge under green Southern Lights with frost particles crossing in front of the title."
+    },
+    {
+      "id": "valley",
+      "src": "/images/ideogram/08-carved-valley.jpg",
+      "title": "Carved glacial letters",
+      "size": "1344 x 768",
+      "seed": 808,
+      "seconds": 29.7,
+      "note": "Same prompt structure, different layout: monumental translucent ice blocks standing inside an Antarctic valley."
+    },
+    {
+      "id": "swiss",
+      "src": "/images/ideogram/00-swiss-poster.jpg",
+      "title": "First sanity check",
+      "size": "1024 x 1024",
+      "seed": 42,
+      "seconds": 30.6,
+      "note": "The very first test render on the L4 to verify typography, paper texture and peak VRAM before running the batch."
+    }
+  ]
+}

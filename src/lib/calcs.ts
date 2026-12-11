@@ -347,6 +347,35 @@ function failures(v: Values): Result {
   };
 }
 
+/** Batching Ideogram 4.6 NF4 renders on a Colab L4: load time vs actual drawing time and unit budget. */
+function colabBatch(v: Values): Result {
+  const batch = Math.max(1, Math.round(v.batch));
+  const units = Math.max(1, Math.round(v.units));
+  const loadS = 150;
+  const imgS = 29.5;
+  const drawS = batch * imgS;
+  const totalS = loadS + drawS;
+  const drawPct = (drawS / totalS) * 100;
+  const effPerImg = totalS / batch;
+  const imgsPerHr = 3600 / effPerImg;
+  const imgsPerUnit = imgsPerHr / v.rate;
+  const totalImgs = Math.floor(units * imgsPerUnit);
+  const hours = units / v.rate;
+  return {
+    rows: [
+      { label: 'Model load (paid once)', text: span(loadS), bar: share(loadS, totalS), tone: drawPct < 45 ? 'warn' : undefined },
+      { label: `Drawing ${batch} ${batch === 1 ? 'image' : 'images'}`, text: span(drawS), bar: share(drawS, totalS), tone: 'pen' },
+      { label: 'Time spent actually drawing', text: `${count(drawPct)}%`, bar: drawPct / 100, tone: drawPct < 50 ? 'warn' : 'pen' },
+      { label: 'Images per compute unit', text: `${count(imgsPerUnit, 1)} imgs` },
+      { label: `Total from ${count(units)} units (${span(hours * 3600)})`, text: `${count(totalImgs)} imgs`, tone: 'pen' },
+    ],
+    answer:
+      batch === 1
+        ? `Reloading the model for a single image spends ${count(100 - drawPct)}% of your GPU rent just loading weights, dropping you to ${count(imgsPerUnit, 1)} images per unit (${count(totalImgs)} total).`
+        : `Batching ${batch} images per load keeps the L4 drawing ${count(drawPct)}% of the time (${span(effPerImg)} effective per image), yielding about ${count(totalImgs)} images from ${count(units)} compute units at ${count(v.rate, 1)} units/hr.`,
+  };
+}
+
 export const calcs: Record<string, (v: Values) => Result> = {
   crowd,
   breakeven,
@@ -360,4 +389,5 @@ export const calcs: Record<string, (v: Values) => Result> = {
   coldstart,
   permillion,
   failures,
+  colabBatch,
 };

@@ -48,6 +48,9 @@ const next = at >= 0 && at < chapters.length - 1 ? chapters[at + 1] : undefined;
         <time datetime={data.date.toISOString()}>{fmtDate(data.date)}</time> · {readingTime(note.body)} min read
         {data.updated && <> · updated {fmtDate(data.updated)}</>}
       </p>
+      {data.series === 'inference-engineering' && data.chapter && data.chapter <= 14 && (
+        <a href={'/lab/'+data.chapter}>Try the short lesson first</a>
+      )}
     </header>
 
     {

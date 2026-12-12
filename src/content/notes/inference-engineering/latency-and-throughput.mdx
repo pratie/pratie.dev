@@ -34,7 +34,7 @@ The first is how long they stare at nothing. That is **time to first token**, or
 
 The second is how quickly the rest of the answer follows. That is **tokens per second**, or TPS.
 
-These two map directly onto the two phases you will meet in [the next chapter](/inference-engineering/prefill-and-decode). TTFT is mostly the model reading your prompt. TPS is the model writing its answer.
+These two map directly onto the two phases you will meet in [the prefill and decode chapter](/inference-engineering/prefill-and-decode). TTFT is mostly the model reading your prompt. TPS is the model writing its answer.
 
 <LatencyFig>
 
@@ -52,7 +52,7 @@ When an agent calls a tool, nobody reads anything. The output is useless until i
 
 ## "Tokens per second" means two different things
 
-This one is easy to be caught out by. In the next chapter I run several requests through GPT-2 at once. With {best.batch} sharing the model, my laptop produced {best.total_tps} tokens a second. Each of those {best.batch} people received {best.each_tps}.
+This one is easy to be caught out by. In the prefill and decode chapter I run several requests through GPT-2 at once. With {best.batch} sharing the model, my laptop produced {best.total_tps} tokens a second. Each of those {best.batch} people received {best.each_tps}.
 
 Both numbers are "tokens per second". One describes the machine, and one describes what a person gets. A provider can truthfully advertise the first while you experience the second.
 
@@ -72,7 +72,7 @@ TTFT is not a property of the model alone. A longer prompt takes longer to read.
   rows={ttft.map((t) => ({ label: `${count(t.prompt)}-token prompt`, value: t.ttft_ms, text: span(t.ttft_ms / 1000) }))}
 >
 
-**Longer prompts make you wait longer for the very first word.** Because the model reads your whole prompt before writing token 1, TTFT grows with prompt length. Measured on GPT-2 small on my laptop CPU (a GPU is hundreds of times faster, with the same shape).
+**Longer prompts make you wait longer for the very first word.** Because the model reads your whole prompt before writing token 1, TTFT grows with prompt length. Measured on GPT-2 small on my laptop CPU (the absolute times depend on hardware and workload).
 
 </BarsFig>
 

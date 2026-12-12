@@ -1,0 +1,127 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabRail from '../../components/LabRail.astro';
+import {lessons,labUrl} from '../../data/lab';
+import {allNotes,inSeries,noteUrl} from '../../lib/notes';
+import Lookup from '../../components/figures/Lookup.astro';
+import Loop from '../../components/figures/LoopFig.astro';
+import Calc from '../../components/figures/CalcFig.astro';
+import Template from '../../components/figures/TemplateFig.astro';
+import Latency from '../../components/figures/LatencyFig.astro';
+import Phases from '../../components/figures/PhasesFig.astro';
+import Fit from '../../components/figures/FitFig.astro';
+import Fusion from '../../components/figures/FusionFig.astro';
+import Quant from '../../components/figures/QuantFig.astro';
+import Spec from '../../components/figures/SpecFig.astro';
+import Kv from '../../components/figures/KvFig.astro';
+import Parallel from '../../components/figures/ParallelFig.astro';
+import Families from '../../components/figures/FamiliesFig.astro';
+import Batch from '../../components/figures/BatchFig.astro';
+import Fleet from '../../components/figures/Fleet.astro';
+
+export function getStaticPaths(){
+  return lessons.map((_,n)=>({params:{lesson:labUrl(n).split('/').pop()!},props:{n}}));
+}
+const {n}=Astro.props;
+const lesson=lessons[n];
+const chapter=inSeries(await allNotes(),'inference-engineering').find(c=>c.data.chapter===n);
+---
+<Base title={lesson.title} description={lesson.problem}>
+  <LabRail slot="rail" current={n}/>
+  <article class="col">
+    <header class="note-head">
+      <h1>{lesson.title}</h1>
+      <p class="meta"><a href="/">Inference lab</a> · {n?'Lesson '+n+' of 14':'Foundation'} · {lesson.name}</p>
+    </header>
+    <div class="prose">
+      <p>{lesson.problem}</p>
+      <p>{lesson.idea}</p>
+      <p>{lesson.example}</p>
+      {n===0 && <>
+        <h2>Let the translator look back</h2>
+        <p>In 2014, <a href="https://arxiv.org/abs/1409.0473">Bahdanau, Cho and Bengio</a> let the translator consult a different blend of source positions for each word it produced. It could keep a separate representation at each position and learn how strongly to use each one. That is the idea behind attention.</p>
+        <p>Here’s a modern way to write that lookup. The <strong>query</strong> is what I’m looking for. A <strong>key</strong> is what I match it against. A <strong>value</strong> carries what I get back. Try the unknown colour. Can increasing the match score recover the destination?</p>
+        <Lookup/>
+        <h2>Where did 95% come from?</h2>
+        <p>With red selected and a score of 3, the scores are 3 and 0. A function called softmax raises e (about 2.718) to each score, giving about 20.1 and 1. Divide each by their sum and the first record gets about 95% of the weight.</p>
+        <p>Real keys and queries are learned lists of numbers. In a Transformer, one attention head multiplies matching entries and adds them up, then divides by the square root of the key length before softmax. The result weights the value vectors. Other layers turn the mixture into something useful.</p>
+        <h2>Why does this become a serving problem?</h2>
+        <p>The <a href="https://arxiv.org/abs/1706.03762">Transformer</a> used attention within a sequence in place of recurrence. In a GPT-style model each position can look at itself and earlier positions. That restriction lets the model process a known prompt in parallel within a layer without peeking ahead.</p>
+        <p>Now the chat is 10,000 tokens long. The old keys and values are still valid. I can keep them, but every new query in full attention still has to consult them. That is why a question about remembering a colour leads straight to <a href="/lab/10">GPU memory and the KV cache</a>.</p>
+      </>}
+      {n===1 && <Loop>Step through a recorded GPT-2 generation. Watch the selected token join the prompt.</Loop>}
+      {n===2 && <Calc calc="deadline" inputs={[
+        {id:'tickets',label:'Tickets',min:3600,max:72000,step:3600,value:36000},
+        {id:'hours',label:'Hours available',min:1,max:24,value:10},
+        {id:'rate',label:'Tickets/s per worker',min:1,max:10,value:1}
+      ]}>Illustrative steady rates. Each worker handles a separate stream of tickets. Try reducing the available hours.</Calc>}
+      {n===4 && <Template>Two real tokenizers formatting the same messages. Highlighted text comes from the chat template.</Template>}
+      {n===3 && <Latency>Illustrative times. Shorten the reply and watch which parts of the wait remain.</Latency>}
+      {n===5 && <Phases>A toy sentence with estimated times based on laptop measurements. Change one length at a time.</Phases>}
+      {n===6 && <Fit>Estimates from device specifications. The weight budget alone cannot guarantee that a model will run.</Fit>}
+      {n===7 && <Fusion>Illustrative memory trips with measured laptop timings.</Fusion>}
+      {n===8 && <Quant>Eight invented weights. Watch the small numbers when you give the largest one fewer neighbours.</Quant>}
+      {n===9 && <Spec>Recorded DistilGPT-2 drafts checked by GPT-2. Compare the number of accepted guesses across prompts.</Spec>}
+      {n===10 && <Kv>Illustrative tokens. The counters track positions processed, excluding the cost of reading saved keys and values.</Kv>}
+      {n===11 && <Parallel>Illustrative splits across four devices. Expert splitting applies to models with separate expert networks.</Parallel>}
+      {n===12 && <><Families>Two illustrative generation patterns.</Families><p><a href="/notes/ideogram-4-6-on-colab">See the image generation experiment on an L4</a>.</p></>}
+      {n===13 && <Batch>Illustrative requests. Continuous batching admits new work as slots open on a running replica.</Batch>}
+      {n===14 && <>
+        <h2>What would change my decision?</h2>
+        <p>Set the fleet to six GPUs and then to fifty. Keep demand fixed. Try cutting the average traffic in half. Which change affects the peak, and which changes the cost of a reply?</p>
+        <Fleet/>
+        <h2>How I’d test one replica</h2>
+        <ol>
+          <li>Use synthetic tickets first. Fix the model revision, precision, engine settings, GPU type and number of GPUs per copy. Record input and output token counts.</li>
+          <li>Measure startup separately. After warmup, send requests on a clock so a slow reply cannot silently reduce the incoming load. Try steady traffic, then a burst.</li>
+          <li>Record arrival, first token, each subsequent token, finish time and errors. Count timeouts as failures. Report p95 waits, gaps and completion rate alongside quality on the same tickets.</li>
+          <li>Repeat at increasing rates. Stop when the queue keeps growing or targets fail. Use the last repeatable passing rate in the calculator. Test a replica outage before promising spare capacity.</li>
+        </ol>
+        <p>For a pricing check, subtract all variable costs per thousand successful replies from the price per thousand. If that leaves 2 dollars and fixed daily costs are 240 dollars, I need 120,000 replies a day to break even. Count fixed GPU rent only once. If customers need fewer replies, I’d test a smaller commitment.</p>
+      </>}
+      <section class="check">
+        <h2>Check your reasoning</h2>
+        <p>{lesson.ask}</p>
+        <label for="prediction">My prediction</label>
+        <textarea id="prediction" rows="3" aria-describedby="saving"></textarea>
+        <small id="saving">Temporary scratchpad</small>
+        <details><summary>Show the reasoning</summary><p>{lesson.answer}</p></details>
+      </section>
+      <h2>Try it yourself</h2>
+      <p>{lesson.task}</p>
+      <p>{chapter?<a href={noteUrl(chapter.id)}>Full chapter · {chapter.data.title}</a>:<a href="/notes/gpt-from-scratch#attention">Work through attention with actual matrices</a>}</p>
+    </div>
+    <nav aria-label="Lesson navigation">
+      <a href={n?labUrl(n-1):'/'}>{n?'Previous':'All lessons'}</a>
+      <a href={lessons[n+1]?labUrl(n+1):'/'}>{lessons[n+1]?'Next · '+lessons[n+1].name:'All lessons'}</a>
+    </nav>
+  </article>
+</Base>
+<style>
+  .prose {margin-top:2rem}
+  .check label,small {font-size:.875rem;color:var(--ink-2)}
+  textarea {display:block;width:100%;resize:vertical;font:inherit;background:var(--paper);color:var(--ink);padding:.6rem;border:1px solid var(--ink-2);border-radius:6px}
+  details {margin-top:1rem}
+  .check {border-block:1px dashed var(--ink-2);padding:1.6rem 0;margin-top:2.4rem}
+  .check h2 {margin:0;font-size:1.2rem}
+  summary {cursor:pointer;color:var(--pen)}
+  nav {display:flex;justify-content:space-between;gap:1rem;margin-top:3rem;font-size:.9375rem}
+  nav a:last-child {text-align:right}
+</style>
+<script>
+  const path=location.pathname.replace(/\/$|\.html$/,'');
+  const prediction=document.querySelector<HTMLTextAreaElement>('#prediction')!;
+  const status=document.querySelector('#saving')!;
+  const key='prediction:'+path;
+  try {
+    localStorage.setItem('lab-last',path);
+    prediction.value=localStorage.getItem(key)??'';
+    status.textContent='Saved in this browser only. Erase the text to clear it.';
+    prediction.oninput=()=>{
+      try {
+        if(prediction.value) localStorage.setItem(key,prediction.value);
+        else localStorage.removeItem(key);
+      } catch {status.textContent='Could not save this edit.'}
+    }
+  } catch {}
+</script>

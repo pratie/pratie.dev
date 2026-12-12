@@ -1,0 +1,47 @@
+---
+import Figure from './Figure.astro';
+---
+<Figure interactive>
+  <fig-lookup>
+    <div class="fig-controls" role="group" aria-label="Which case?">
+      {['Red','Blue','Unknown'].map((v,i)=><button class="btn" type="button" aria-pressed={i===0}>{v}</button>)}
+    </div>
+    <div class="slider"><label for="strength">Match score</label><input id="strength" type="range" min="0" max="5" value="3"/><output for="strength">3</output></div>
+    <div class="lookup">
+      <span>Key</span><span>Weight</span><span>Value</span>
+      {['Red','Blue'].map((k,i)=><Fragment><strong>{k}</strong><div><i style={'width:'+(i?5:95)+'%'}></i><b>{i?5:95}%</b></div><strong>{i?'Oslo':'Lima'}</strong></Fragment>)}
+    </div>
+    <p aria-live="polite" class="fig-note">95% Lima + 5% Oslo</p>
+  </fig-lookup>
+  <Fragment slot="caption">A made-up lookup with two records. A match earns the selected score, every other score is zero. The weights describe a mixture of value vectors, not the probability of a correct answer.</Fragment>
+</Figure>
+<style>
+  fig-lookup {display:grid;gap:1rem}
+  .lookup {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.65rem}
+  .lookup div {position:relative;background:var(--paper);padding:.4rem;text-align:center}
+  i {position:absolute;inset:0 auto 0 0;background:var(--mark-ground)}
+  b {position:relative}
+  p {margin:0}
+</style>
+<script>
+  customElements.define('fig-lookup',class extends HTMLElement {
+    connectedCallback(){
+      let query=0;
+      const buttons=this.querySelectorAll('button');
+      const slider=this.querySelector('input')!;
+      const draw=()=>{
+        const exp=Math.exp(slider.valueAsNumber);
+        const lima=Math.round(100*(query === 2 ? 0.5 : (query===0?exp:1)/(1+exp)));
+        this.querySelector('output')!.value=slider.value;
+        buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===query)));
+        [lima,100-lima].forEach((v,i)=>{
+          this.querySelectorAll('i')[i].style.width=v+'%';
+          this.querySelectorAll('b')[i].textContent=v+'%';
+        });
+        this.querySelector('p')!.textContent=lima+'% Lima + '+(100-lima)+'% Oslo';
+      };
+      buttons.forEach((b,i)=>b.onclick=()=>{query=i;draw()});
+      slider.oninput=draw;
+    }
+  });
+</script>

@@ -11,7 +11,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "test": "astro build && node scripts/smoke.mjs"
+    "test": "astro build && node scripts/lab-test.mjs && node scripts/smoke.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",

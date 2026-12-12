@@ -1,64 +1,59 @@
 ---
 import Base from '../layouts/Base.astro';
-import Rail from '../components/Rail.astro';
-import NoteList from '../components/NoteList.astro';
-import SeriesList from '../components/SeriesList.astro';
-import { allNotes, standalone } from '../lib/notes';
-
-const notes = await allNotes();
-
-const projects = [
-  { name: 'BulkTranscripts', url: 'https://bulktranscripts.co', what: 'YouTube transcripts in bulk for videos, channels and playlists. API, MCP server, n8n node, Apify actor.' },
-  { name: 'JustSpeak', url: 'https://justspeak.live', what: 'Voice typing for Mac and Windows.' },
-  { name: 'ytswarm', url: 'https://github.com/pratie/ytswarm', what: 'Ask a whole YouTube channel a question. An agent swarm reads every transcript and answers with timestamps. Rust CLI.' },
-  { name: 'YouTube MCP server', url: 'https://bulktranscripts.co/youtube-mcp-server', what: 'Hosted MCP server for Claude, Cursor and ChatGPT: transcripts, search, channel and playlist listings.' },
-  { name: 'YouTube transcript skill', url: 'https://github.com/pratie/youtube-transcript-skill', what: 'Agent skill for Claude Code, Codex and any SKILL.md agent.' },
-  { name: 'youtube2transcript', url: 'https://youtube2transcript.xyz', what: 'Paste a link, get the transcript.' },
-  { name: 'E-Mail Extractor', url: 'https://github.com/pratie/e-mail-extractor', what: 'Chrome and Edge extension that collects the email addresses on a page.' },
-  { name: 'Poze AI', url: 'https://github.com/pratie/poze', what: 'AI posing and photo app.' },
-  { name: 'Morning Max', url: 'https://github.com/pratie/morning-max-support', what: 'A morning routine app.' },
-];
+import LabRail from '../components/LabRail.astro';
+import BatchTrace from '../components/figures/BatchTrace.astro';
+import {groups,lessons,labUrl} from '../data/lab';
 ---
-
-<Base>
-  <Rail slot="rail" />
-  <section class="hello col">
-    <h1>pratie</h1>
-    <p class="lede">
-      I'm an AI engineer. I build small tools for AI agents, and I write notes here to understand the models
-      underneath properly. They are written for me. Read along if they help.
-    </p>
-  </section>
-
-  <section class="home-section row" aria-labelledby="notes-h">
-    <h2 class="side" id="notes-h">Notes</h2>
-    <NoteList notes={standalone(notes)} />
-  </section>
-
-  <section class="home-section row" aria-labelledby="series-h">
-    <h2 class="side" id="series-h">Series</h2>
-    <SeriesList notes={notes} />
-  </section>
-
-  <section class="home-section row" id="projects" aria-labelledby="projects-h">
-    <h2 class="side" id="projects-h">Projects</h2>
-    <ul class="projects">
-      {
-        projects.map((p) => (
-          <li>
-            <a href={p.url} rel="noopener">{p.name}</a>
-            <span>{p.what}</span>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
-
-  <section class="home-section row" aria-labelledby="elsewhere-h">
-    <h2 class="side" id="elsewhere-h">Elsewhere</h2>
-    <ul class="plain-links">
-      <li><a href="https://github.com/pratie" rel="me noopener">GitHub</a></li>
-      <li><a href="/rss.xml">RSS feed</a></li>
-    </ul>
-  </section>
+<Base title="Inference lab">
+  <LabRail slot="rail"/>
+  <div class="col">
+    <section class="hello">
+      <h1>Inference lab</h1>
+      <p class="lede">I want to understand what it takes to run an inference service for small companies. I’m starting with one question at a time.</p>
+      <a id="resume" href="/lab/attention">Start with attention</a>
+    </section>
+    <section class="experiment">
+      <h2>Can a faster server feel slower?</h2>
+      <p>Eight people are chatting at once. If I let sixteen share the next pass through the model, will each person get words faster?</p>
+      <BatchTrace/>
+      <details><summary>Why the two bars move differently</summary>
+        <p>The blue bar counts everyone’s tokens. Divide it by the number of people to get the pace each person sees. A shared pass can finish more work overall even when each person waits longer between words. At 32, even the total drops in this run.</p>
+        <a href="/lab/5">Explore prefill and decode</a>
+      </details>
+    </section>
+    <section class="path">
+      <h2>From one request to 50 GPUs</h2>
+      <p>These short lessons follow my <a href="/inference-engineering">notes on Philip Kiely’s book</a>. Try answering each question before opening the explanation.</p>
+      {groups.map(({title,start,end})=><section id={'part'+start}>
+        <h3>{title}</h3>
+        <ol>{lessons.slice(start,end).map((lesson,i)=><li>
+          <a href={labUrl(start+i)}><span>{start+i}</span>{lesson.title}</a>
+        </li>)}</ol>
+      </section>)}
+      <p><a href="/notes">All notes and experiments</a> · <a href="/inference-engineering/glossary">Glossary</a></p>
+    </section>
+  </div>
 </Base>
+<style>
+  .experiment,.path {margin-top:3.5rem}
+  h2 {font-size:1.45rem}
+  h3 {margin-top:2rem;font-size:1.05rem}
+  .lede {margin-bottom:.7rem}
+  summary {color:var(--pen);cursor:pointer}
+  ol {list-style:none;padding:0}
+  li {border-top:1px solid var(--rule)}
+  li a {display:grid;grid-template-columns:2.5rem 1fr;text-decoration:none;padding:.7rem 0}
+  li a:hover {text-decoration:underline}
+  li span {font: .875rem/2 var(--font-mono);color:var(--ink-2)}
+</style>
+<script>
+  const resume=document.querySelector<HTMLAnchorElement>('#resume')!;
+  try {
+    const last=localStorage.getItem('lab-last');
+    const link=[...document.querySelectorAll<HTMLAnchorElement>('.path li a')].find(a=>a.pathname===last);
+    if(link){
+      resume.href=link.href;
+      resume.textContent='Resume · '+link.lastChild!.textContent;
+    }
+  } catch {}
+</script>

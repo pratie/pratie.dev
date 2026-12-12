@@ -10,7 +10,7 @@ prereqs:
     why: Queries, keys and values, worked through with small numbers. This chapter leans on them.
 book:
   - where: Section 2.2.3, Attention (pp. 52–53)
-    what: Where the KV cache comes from and why it turns attention from quadratic into linear.
+    what: Where the KV cache comes from and why it changes the cost of one decoding step.
   - where: Section 5.3.1, Prefix Caching and KV Cache Re-Use (pp. 136–138)
     what: Sharing the cache between requests, and why only a matching beginning counts.
   - where: Sections 5.3.2 to 5.3.4 (pp. 139–141)
@@ -61,11 +61,13 @@ One key and one value per token, for every layer of the model. Keys and values: 
 
 <KvFig>
 
-**Without a KV cache, every new word forces the model to re-read everything before it (red).** Click "Write the next token" a few times, then switch to "With the KV cache" to see how reusing saved keys and values (yellow) keeps work flat. Made-up example sentence.
+**Without a KV cache, every new word forces the model to re-read everything before it (red).** Click "Write the next token" a few times, then switch to "With the KV cache" to see how reusing saved keys and values (yellow) leaves just one new position to process after the prompt. Made-up example sentence.
 
 </KvFig>
 
-Without the cache, the cost of each token grows with everything written so far. Double the length of a text and the total work roughly quadruples. With the cache, each new token costs about the same as the one before.
+What does that picture leave out? The new query still reads the saved keys and values. With 1,000 positions it scores 1,000 matches per head. With 2,000 it scores 2,000.
+
+For one decoding step, recomputing full causal attention takes roughly half of n squared scores for n positions. Caching brings that down to n. The cost of projecting the new position stays fixed, but reading a growing cache can eventually dominate.
 
 ## How much does it save?
 
@@ -182,4 +184,4 @@ And when a single GPU cannot hold the weights and the cache together, the model 
 
 ## Where this leaves us
 
-Each token's key and value never change after they are computed, so they are computed once and kept. That turns writing from something that gets slower with every token into something that stays roughly flat. The price is memory, often more than the model itself. And because only a shared beginning can be reused, the order of your prompt decides how much you save.
+Each token's key and value never change after they are computed, so they are computed once and kept. That saves repeated projections while each new query still reads a growing history. The price is memory, often more than the model itself. And because only a shared beginning can be reused, the order of your prompt decides how much you save.

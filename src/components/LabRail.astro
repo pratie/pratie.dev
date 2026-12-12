@@ -1,0 +1,16 @@
+---
+import {groups,lessons,labUrl} from '../data/lab';
+const {current}=Astro.props;
+---
+<aside class="rail" aria-label="Inference lab">
+  <div class="rail-inner">
+    {groups.map(({title,start,end})=><nav aria-label={title}>
+      <p class="rail-title"><a href={'/#part'+start}>{title}</a></p>
+      <ol class="numbered">{lessons.slice(start,end).map((lesson,i)=>
+        <li><a href={labUrl(start+i)} aria-current={current===start+i?'page':undefined}><span class="num">{start+i}</span>{lesson.name}</a></li>)}</ol>
+    </nav>)}
+    <nav aria-label="Reference"><p class="rail-title">Reference</p>
+      <ol><li><a href="/inference-engineering">Full book notes</a></li><li><a href="/inference-engineering/glossary">Glossary</a></li><li><a href="/inference-engineering/further-reading">Reading list</a></li></ol>
+    </nav>
+  </div>
+</aside>

@@ -138,13 +138,13 @@ function breakeven(v: Values): Result {
 function latency(v: Values): Result {
   const before = v.overhead / 1000;
   const first = v.ttft / 1000;
-  const stream = v.tokens / v.tps;
+  const stream = (v.tokens - 1) / v.tps;
   const total = before + first + stream;
   return {
     rows: [
       { label: 'Network and queue', text: span(before), bar: share(before, total) },
       { label: 'Reading prompt (prefill)', text: span(first), bar: share(first, total) },
-      { label: `Writing ${count(v.tokens)} tokens (decode)`, text: span(stream), bar: share(stream, total), tone: 'pen' },
+      { label: `Writing ${count(v.tokens - 1)} more tokens (decode)`, text: span(stream), bar: share(stream, total), tone: 'pen' },
       { label: 'Total wait, start to finish', text: span(total) },
     ],
     answer: `The first word shows up after ${span(before + first)}, and the last word finishes at ${span(total)}. ${count(share(stream, total) * 100)}% of the wait is writing.`,
@@ -378,6 +378,17 @@ function colabBatch(v: Values): Result {
 
 export const calcs: Record<string, (v: Values) => Result> = {
   crowd,
+  deadline(v: Values): Result {
+    const rate = v.tickets / (3600 * v.hours);
+    const workers = Math.ceil(rate / v.rate);
+    return {
+      rows: [
+        { label: 'Required tickets per second', text: count(rate, 3) },
+        { label: 'Minimum workers', text: count(workers), tone: 'pen' },
+      ],
+      answer: `With ${count(workers)} workers at this rate, the job takes ${count(v.tickets / (workers * v.rate * 3600), 2)} hours before retries.`,
+    };
+  },
   breakeven,
   latency,
   ceiling,

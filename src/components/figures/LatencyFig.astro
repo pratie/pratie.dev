@@ -41,7 +41,7 @@ const start = presets[1];
       </div>
       <div class="slider">
         <label for={`tok-${uid}`}>Answer length</label>
-        <input id={`tok-${uid}`} type="range" min="10" max="2000" step="10" value={start.tokens} data-in="tokens" />
+        <input id={`tok-${uid}`} type="range" min="10" max="2000" step="1" value={start.tokens} data-in="tokens" />
         <output for={`tok-${uid}`} data-out="tokens">300 tokens</output>
       </div>
     </div>
@@ -51,7 +51,7 @@ const start = presets[1];
       <div class="strip" data-strip>
         <span class="seg net" data-seg="net" style="flex-grow: 80"></span>
         <span class="seg pre" data-seg="pre" style="flex-grow: 400"></span>
-        <span class="seg dec" data-seg="dec" style="flex-grow: 5000"></span>
+        <span class="seg dec" data-seg="dec" style="flex-grow: 4983"></span>
       </div>
       <div class="legend">
         <span class="item"><i class="swatch net"></i>Network <b data-t="net">80 ms</b></span>
@@ -234,7 +234,7 @@ const start = presets[1];
       const pre = this.val('ttft') / 1000;
       const tps = this.val('tps');
       const tokens = this.val('tokens');
-      const dec = tokens / tps;
+      const dec = (tokens - 1) / tps;
       const total = net + pre + dec;
 
       this.querySelector('[data-out="ttft"]')!.textContent = span(pre);
@@ -256,7 +256,7 @@ const start = presets[1];
       const decPct = 100 - prePct;
       this.querySelector('[data-answer]')!.textContent =
         prePct >= 50
-          ? `Because the answer is short, ${prePct}% of the wait happens before the very first word appears. Making prefill faster matters most here.`
+          ? `${prePct}% of the wait happens before the first token. Check the network and prompt processing times first.`
           : `The first word arrives at ${span(net + pre)}, and writing the rest takes ${decPct}% of the total wait (${span(total)}). Writing speed dominates here.`;
     }
   }

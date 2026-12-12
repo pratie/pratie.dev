@@ -1,0 +1,51 @@
+---
+import Figure from './Figure.astro';
+import {controls,estimate,gpuKind} from '../../lib/fleet';
+const defaults=controls.map(c=>c[4]);
+const first=estimate(defaults);
+---
+<Figure interactive>
+  <fig-fleet>
+    {controls.map(([label,min,max,step,value],i)=>
+      <div class="slider"><label for={'fleet'+i}>{label}</label>
+      <input type="range" id={'fleet'+i} min={min} max={max} step={step} value={value}/>
+      <output for={'fleet'+i}>{value}</output></div>)}
+    <div class="rack" aria-hidden="true">{Array.from({length:100},(_,i)=><i hidden={i>=defaults[0]} data-kind={gpuKind(i,defaults)}></i>)}</div>
+    <div class="fig-label">Blue marks working replicas, ink the spare. Empty squares are unassigned. Each square is one GPU.</div>
+    <div class="sheet" aria-live="polite">{first.lines.map(l=><p>{l}</p>)}</div>
+    <button class="btn" type="button">Reset assumptions</button>
+  </fig-fleet>
+  <Fragment slot="caption">Illustrative rates and prices. Assumes identical independent replicas, a fixed rental for 24 hours a day and every request completed when capacity suffices. Excludes CPU, networking, storage, support and other costs.</Fragment>
+</Figure>
+<style>
+  fig-fleet {display:grid;gap:.9rem}
+  .rack {display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+  i {height:.85rem;border:1px solid var(--ink-2)}
+  [data-kind=active] {background:var(--pen);border-color:var(--pen)}
+  [data-kind=spare] {background:var(--ink)}
+  p {margin:.35rem 0}
+  p:last-child {font-weight:bold}
+  button {justify-self:start}
+  @media(max-width:34rem){.slider {grid-template-columns:minmax(0,1fr) 3rem}.slider label{grid-column:1/-1}}
+</style>
+<script>
+  import {estimate,gpuKind} from '../../lib/fleet';
+  customElements.define('fig-fleet',class extends HTMLElement {
+    connectedCallback(){
+      const inputs=[...this.querySelectorAll('input')];
+      const draw=()=>{
+        const vals=inputs.map(el=>el.valueAsNumber);
+        const {lines}=estimate(vals);
+        this.querySelectorAll('output').forEach((o,i)=>o.value=inputs[i].value);
+        this.querySelectorAll('p').forEach((p,i)=>p.textContent=lines[i]);
+        this.querySelectorAll('i').forEach((el,i)=>{
+          el.hidden=i>=vals[0];
+          el.dataset.kind=gpuKind(i,vals);
+        });
+      };
+      this.oninput=draw;
+      this.querySelector('button')!.onclick=()=>{inputs.forEach(el=>el.value=el.defaultValue);draw()};
+      draw();
+    }
+  });
+</script>

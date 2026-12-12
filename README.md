@@ -1,6 +1,11 @@
 # pratie.dev
 
-Personal site and notes on how language models work.
+Personal inference lab and notes on how language models work.
+
+- The homepage starts with measured batching results. The short lessons in `src/data/lab.ts` follow the numbered notebook chapters. Lesson zero covers attention.
+- `src/pages/lab/[lesson].astro` connects each lesson to its experiment and full chapter. Predictions and the last visited lesson stay in local storage.
+- `src/lib/fleet.ts` models illustrative rental scenarios with one spare replica. No cloud access is needed.
+- `scripts/lab-test.mjs` checks calculations and two-way links after the build.
 
 - `src/content/notes/` holds the notes (MDX). A folder inside it is a series of chapters.
 - `src/components/figures/` holds the interactive figures, `src/lib/` their logic.

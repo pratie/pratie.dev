@@ -12,7 +12,7 @@ Read these before changing anything:
 
 - `npm run dev` (or `npx astro dev --background`), `npm run build`, `npm run preview`
 - `npm test` builds the site, then `scripts/test.mjs` runs every check side by side: `lab-test.mjs`,
-  `scene-test.mjs`, and `smoke.mjs` in three parts. The smoke test checks every internal link and
+  `scene-test.mjs`, `map-test.mjs`, and `smoke.mjs` in three parts. The smoke test checks every internal link and
   anchor, checks that a link saying "chapter 7" points at the seventh chapter, then runs every
   figure's script in jsdom and operates its controls. Run it before every push.
 - The owner checks the site in a browser themselves. Do not drive a browser to test it.
@@ -40,10 +40,13 @@ Read these before changing anything:
   (copy `src/pages/inference-engineering/`).
 - `inference-3d` is the beginner series: short chapters, one idea each, built around 3D scenes, and meant to be
   read from first to last. Each chapter picks up where the one before it stopped, so check both neighbours when you
-  move one. The page for the series also names a short path of five chapters (`core` in its `index.astro`). The
+  move one. The page for the series and the map share one short path of nine chapters (`SHORT_PATH` in `src/data/map.ts`). The
   `inference-engineering` series is the long version with measurements. Each 3D chapter links to it.
 - `src/components/NotePage.astro` renders any note. `Rail.astro` is the left rail on wide screens:
   every note on the site, with the current note's `##` sections nested under it.
+- `/map` (`src/pages/map.astro`, `MapFig.astro`) shows the whole site as one tree of ideas. `src/data/map.ts` says what each
+  idea is, what it builds on and why, and which pages are about it. A new page must be added there: `scripts/map-test.mjs`
+  fails if one is missing, or if a path visits an idea before something it builds on.
 - `src/components/figures/`: figures. `src/lib/`: their logic, kept pure so it can be tested.
 
 ## Adding a note or a chapter

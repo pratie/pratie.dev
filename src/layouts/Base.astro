@@ -64,6 +64,7 @@ const inNotes = path.startsWith('/notes') || path.startsWith('/inference-');
         <nav aria-label="Site">
           <a href="/notes" aria-current={inNotes ? 'page' : undefined}>notes</a>
           <a href="/" aria-current={path === '/' || path.startsWith('/lab/') ? 'page' : undefined}>lab</a>
+          <a href="/map" aria-current={path === '/map' ? 'page' : undefined}>map</a>
           <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false" data-theme-toggle>
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"></circle>

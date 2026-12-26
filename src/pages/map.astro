@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+import Rail from '../components/Rail.astro';
+import MapFig from '../components/figures/MapFig.astro';
+import { lessons } from '../data/lab';
+import { SHORT_PATH } from '../data/map';
+import { allNotes, inSeries } from '../lib/notes';
+
+const notes = await allNotes();
+const pictures = inSeries(notes, 'inference-3d');
+const book = inSeries(notes, 'inference-engineering');
+---
+
+<Base
+  title="The map"
+  description="Every idea on this site as one tree: what it builds on, what it leads to, and where to see it, try it or go deeper."
+>
+  <Rail slot="rail" />
+  <section class="hello col">
+    <h1>The map</h1>
+    <p class="lede">
+      Every idea on this site, and how they hang together. Press Next to walk along the branches, or pick any idea you like.
+    </p>
+  </section>
+
+  <figure class="fig wide">
+    <div class="fig-panel">
+      <MapFig />
+    </div>
+    <figcaption>
+      The numbers are chapters of <a href="/inference-3d">Inference in 3D</a>. Coloured dots are on the path you are walking. A tick
+      means you have opened the question at the end of that chapter, in this browser.
+    </figcaption>
+  </figure>
+
+  <section class="home-section prose" aria-labelledby="split">
+    <h2 id="split">Why is the same idea in three places?</h2>
+    <p>
+      Look up the KV cache and you will find a chapter with pictures, a short lesson and a long chapter with measurements. They are
+      about the same thing. They are three ways into it.
+    </p>
+    <ul>
+      <li>
+        <strong>See it.</strong> <a href="/inference-3d">Inference in 3D</a>, {pictures.length} short chapters with pictures you step
+        through. Start here.
+      </li>
+      <li>
+        <strong>Try it.</strong> <a href="/">The lab</a>, {lessons.length} short lessons with a question and an experiment, and a
+        <a href="/notes/basics-playground">playground</a> with one toy for each basic idea.
+      </li>
+      <li>
+        <strong>Go deeper.</strong> <a href="/inference-engineering">Inference Engineering</a>, {book.length} chapters with
+        measurements, and a few <a href="/notes">longer notes</a>.
+      </li>
+    </ul>
+    <p>
+      You never have to read all three. See it first. If it does not stick, try it. Go deeper when you need the numbers.
+    </p>
+  </section>
+
+  <section class="home-section prose" aria-labelledby="walk">
+    <h2 id="walk">Which way should I walk?</h2>
+    <p>
+      Take the short path first. It is {SHORT_PATH.length} chapters, and almost everything else hangs from them. Then switch to all
+      the 3D chapters and fill in the ones you skipped. The last branch, running a service, can wait until you want to put a model in
+      front of real people.
+    </p>
+    <p>
+      Stuck on one word? Try the <a href="/inference-engineering/glossary">glossary</a>. Want to know where all this comes from? There
+      is a <a href="/inference-engineering/further-reading">reading list</a>.
+    </p>
+  </section>
+</Base>

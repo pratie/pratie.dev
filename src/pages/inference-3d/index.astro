@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Rail from '../../components/Rail.astro';
 import Scene from '../../components/figures/Scene.astro';
+import { IDEAS, SHORT_PATH } from '../../data/map';
 import { SERIES } from '../../data/series';
 import { allNotes, inSeries, noteUrl, readingTime } from '../../lib/notes';
 
@@ -16,14 +17,8 @@ const parts = [
   { title: 'On real machines', from: at('every-device'), to: chapters.length },
 ];
 
-/** The five that make all the others easier, and what each one gives you. */
-const core = [
-  ['the-whole-machine', 'One token at a time, and every token is a trip through all the weights.'],
-  ['attention', 'How words read each other, and why that leaves notes behind.'],
-  ['encoding-and-decoding', 'Reading a prompt and writing an answer are two different kinds of work.'],
-  ['kv-cache', 'Why those notes are kept, and why they fill the GPU.'],
-  ['continuous-batching', 'How one trip through the weights can serve forty people.'],
-].map(([slug, why]) => ({ note: chapters[at(slug)], why }));
+/** The ones that make all the others easier, and what each one gives you. The map walks the same path. */
+const core = SHORT_PATH.map((id) => ({ note: chapters[at(id)], why: IDEAS.find((idea) => idea.id === id)!.line }));
 ---
 
 <Base title={series.title} description={series.blurb}>
@@ -34,7 +29,7 @@ const core = [
     <p class="start">
       <a id="continue" href={noteUrl(chapters[0].id)}>Start with chapter 1</a> <span id="progress"></span>
     </p>
-    <p class="start">Or take <a href="#short-on-time">the short path</a>, and see <a href="#how-to-learn">how I would go through it</a>.</p>
+    <p class="start">Or take <a href="#short-on-time">the short path</a>, and see <a href="#how-to-learn">how I would go through it</a>. <a href="/map">The map</a> shows how the ideas connect.</p>
   </section>
 
   <section class="home-section prose">
@@ -86,7 +81,7 @@ const core = [
     <h2 id="short-on-time">Short on time?</h2>
     <p>
       People say that 20% of the work gives you 80% of the result. That is a rule of thumb and not a law, but this subject really
-      is a bit like that. Five chapters carry most of the weight. They are about {minutes(core.map((c) => c.note))} minutes of reading, and
+      is a bit like that. Half of the chapters carry most of the weight: the first six, and then three more. They are about {minutes(core.map((c) => c.note))} minutes of reading, and
       everything else is easier once you have them.
     </p>
     <ol>

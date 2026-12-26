@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import LabRail from '../../components/LabRail.astro';
 import {lessons,labUrl} from '../../data/lab';
+import {ideaOf} from '../../data/map';
 import {allNotes,inSeries,noteUrl} from '../../lib/notes';
 import Lookup from '../../components/figures/Lookup.astro';
 import Loop from '../../components/figures/LoopFig.astro';
@@ -31,7 +32,7 @@ const chapter=inSeries(await allNotes(),'inference-engineering').find(c=>c.data.
   <article class="col">
     <header class="note-head">
       <h1>{lesson.title}</h1>
-      <p class="meta"><a href="/">Inference lab</a> · {n?'Lesson '+n+' of 14':'Foundation'} · {lesson.name}</p>
+      <p class="meta"><a href="/">Inference lab</a> · {n?'Lesson '+n+' of 14':'Foundation'} · {lesson.name} · <a href={'/map#'+ideaOf(labUrl(n).slice(1))}>find it on the map</a></p>
     </header>
     <div class="prose">
       <p>{lesson.problem}</p>

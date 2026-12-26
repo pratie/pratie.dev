@@ -6,6 +6,7 @@ import Base from '../layouts/Base.astro';
 import Rail from './Rail.astro';
 import BookRef from './BookRef.astro';
 import { SERIES } from '../data/series';
+import { ideaOf } from '../data/map';
 import { allNotes, fmtDate, inSeries, noteUrl, readingTime, type Note } from '../lib/notes';
 
 interface Props {
@@ -23,6 +24,8 @@ const prereqs = await Promise.all(
 );
 const related = (await Promise.all(data.related.map((r) => getEntry(r)))).filter((n) => n !== undefined);
 const buildsOn = everything.filter((n) => n.data.prereqs.some((p) => p.note.id === note.id));
+
+const idea = ideaOf(note.id);
 
 const series = data.series ? SERIES[data.series] : undefined;
 const chapters = data.series ? inSeries(everything, data.series) : [];
@@ -47,6 +50,7 @@ const next = at >= 0 && at < chapters.length - 1 ? chapters[at + 1] : undefined;
         }
         <time datetime={data.date.toISOString()}>{fmtDate(data.date)}</time> · {readingTime(note.body)} min read
         {data.updated && <> · updated {fmtDate(data.updated)}</>}
+        {idea && <> · <a href={`/map#${idea}`}>find it on the map</a></>}
       </p>
       {data.series === 'inference-engineering' && data.chapter && data.chapter <= 14 && (
         <a href={'/lab/'+data.chapter}>Try the short lesson first</a>

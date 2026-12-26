@@ -1,0 +1,760 @@
+---
+// The whole site as one tree of ideas. The ideas and how they connect are in src/data/map.ts.
+import { render } from 'astro:content';
+import { BRANCHES, IDEAS, ROUTES, type Idea } from '../../data/map';
+import { labUrl, lessons } from '../../data/lab';
+import { allNotes, noteUrl } from '../../lib/notes';
+
+const notes = await allNotes();
+
+/** A place becomes a link that says what kind of page it is. */
+async function link(place: string) {
+  const [page, anchor] = place.split('#');
+  if (page.startsWith('lab/')) {
+    const n = lessons.findIndex((_, i) => labUrl(i) === `/${page}`);
+    if (n < 0) throw new Error(`The map points at a lesson that does not exist: ${place}`);
+    return { how: 'Try it', href: labUrl(n), text: n ? `Lesson ${n}. ${lessons[n].title}` : lessons[n].title };
+  }
+  const note = notes.find((one) => one.id === page);
+  if (!note) throw new Error(`The map points at a note that does not exist: ${place}`);
+  const part = anchor && (await render(note)).headings.find((h) => h.slug === anchor)?.text;
+  if (anchor && !part) throw new Error(`The map points at a heading that does not exist: ${place}`);
+  const { chapter, series, title, short } = note.data;
+  return {
+    how: series === 'inference-3d' ? 'See it' : page === 'basics-playground' ? 'Try it' : 'Go deeper',
+    href: noteUrl(page) + (anchor ? `#${anchor}` : ''),
+    text: chapter ? `Chapter ${chapter}. ${part ?? title}` : part ? `${short ?? title}: ${part}` : title,
+  };
+}
+
+const cards = new Map(
+  await Promise.all(
+    IDEAS.map(async (idea) => {
+      const links = await Promise.all(idea.places.map(link));
+      const ways = ['See it', 'Try it', 'Go deeper'].map((how) => ({ how, links: links.filter((l) => l.how === how) }));
+      return [idea.id, ways.filter((way) => way.links.length > 0)] as const;
+    }),
+  ),
+);
+const named = new Map(IDEAS.map((idea) => [idea.id, idea]));
+const leads = (id: string) => IDEAS.filter((idea) => id in idea.needs);
+const numberOf = (idea: Idea) => notes.find((note) => note.id === idea.places[0] && note.data.series === 'inference-3d')?.data.chapter;
+const route = ROUTES[0];
+const first = named.get(route.stops[0])!;
+---
+
+<noscript><style is:inline>.map-card[hidden] { display: grid !important; } .map-stop { display: none; }</style></noscript>
+
+<fig-map>
+  <div class="stage">
+    <div class="tree" data-tree>
+      <svg class="wires" data-wires aria-hidden="true">
+        <defs>
+          {
+            ['needs', 'leads'].map((kind) => (
+              <marker id={`tip-${kind}`} viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+                <path class={kind} d="M0 0.5L7.5 4L0 7.5Z" />
+              </marker>
+            ))
+          }
+        </defs>
+        <g data-lines></g>
+      </svg>
+      <p class="root"><span class="dot">⏎</span>You press enter</p>
+      {
+        BRANCHES.map((branch, b) => (
+          <section class="branch" style={`--line: var(--s-hl${b + 1})`} aria-labelledby={`branch-${b + 1}`}>
+            <h2 id={`branch-${b + 1}`}>{branch.title}</h2>
+            <ul>
+              {branch.ideas.map((idea) => (
+                <li id={idea.id}>
+                  <a
+                    class="idea"
+                    href={`#${idea.id}`}
+                    data-idea={idea.id}
+                    data-page={noteUrl(idea.places[0])}
+                    data-on={route.stops.includes(idea.id)}
+                    data-is={idea === first ? 'here' : first.id in idea.needs ? 'leads' : undefined}
+                    aria-current={idea === first ? 'step' : undefined}
+                  >
+                    <span class="dot">{numberOf(idea)}</span>
+                    <span class="name">{idea.name}</span>
+                  </a>
+                  <div class="map-card card" data-card={idea.id} hidden>
+                    <div class="what">
+                      <h3>{idea.name}</h3>
+                      <p>{idea.line}</p>
+                      <dl>
+                        {cards.get(idea.id)!.map((way) => (
+                          <div>
+                            <dt>{way.how}</dt>
+                            {way.links.map((l) => (
+                              <dd>
+                                <a href={l.href}>{l.text}</a>
+                              </dd>
+                            ))}
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                    <div class="links">
+                      {Object.keys(idea.needs).length > 0 && (
+                        <>
+                          <h4 class="needs">Builds on</h4>
+                          <ul>
+                            {Object.entries(idea.needs).map(([id, why]) => (
+                              <li>
+                                <a href={`#${id}`} data-idea={id}>{named.get(id)!.name}</a>. {why}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                      {leads(idea.id).length > 0 && (
+                        <>
+                          <h4 class="leads">Leads to</h4>
+                          <p class="onward">
+                            {leads(idea.id).map((next) => (
+                              <a href={`#${next.id}`} data-idea={next.id}>{next.name}</a>
+                            ))}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="desk" data-desk>
+    <div class="map-stop stop" data-stop>
+      <div class="walk">
+        <div class="fig-controls">
+          <button class="btn" type="button" data-back disabled>Back</button>
+          <button class="btn primary" type="button" data-next>Next</button>
+        </div>
+        <p class="where" data-where>Stop 1 of {route.stops.length}</p>
+        <label class="route">
+          <span>Walk</span>
+          <select class="field-input" data-route>
+            {ROUTES.map((r) => <option value={r.id}>{`${r.name} (${r.stops.length})`}</option>)}
+          </select>
+        </label>
+      </div>
+      <div class="card" data-slot aria-live="polite"></div>
+    </div>
+  </div>
+</fig-map>
+
+<style>
+  fig-map {
+    display: block;
+    overflow-anchor: none;
+    margin: -1.1rem;
+  }
+
+  .stage {
+    container-type: inline-size;
+    padding: 1.1rem 1rem 1.4rem 0.5rem;
+  }
+
+  .tree {
+    --columns: 1;
+    --spine: 2.6rem; /* how far in the line of dots is; the arrows need the space to its left */
+    --mid: 1.25rem; /* from the top of an idea to the middle of its dot */
+    position: relative;
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .tree ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .root,
+  .branch h2,
+  .branch > ul > li {
+    position: relative;
+    margin: 0;
+    padding-left: calc(var(--spine) + 0.95rem);
+  }
+
+  /* the branch itself: a piece of line beside every idea */
+  .root::before,
+  .branch h2::before,
+  .branch > ul > li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--spine) - 1.5px);
+    width: 3px;
+    background: var(--line, var(--ink-2));
+  }
+
+  .root,
+  .branch h2 {
+    padding-left: calc(var(--spine) + 1.35rem); /* in line with the names, which have a little room of their own */
+  }
+
+  .root {
+    padding-block: 0.4rem 0.9rem;
+    font-weight: 700;
+    --mid: 1rem;
+  }
+
+  .root::before {
+    top: var(--mid);
+  }
+
+  .branch:last-child > ul > li:last-child::before {
+    bottom: auto;
+    height: var(--mid);
+  }
+
+  .branch h2 {
+    padding-block: 0.9rem 0.3rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .dot {
+    position: absolute;
+    top: calc(50% - 0.7rem); /* beside the middle of the name, also when the name takes two lines */
+    left: calc(var(--spine) - 0.7rem);
+    display: grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 1.5px solid var(--ink-2);
+    border-radius: 50%;
+    background: var(--field);
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .root .dot {
+    top: calc(var(--mid) - 0.7rem);
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .idea {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: calc(2 * var(--mid));
+    margin-left: calc(-0.95rem - var(--spine)); /* the dot belongs to the link too */
+    padding: 0.25rem 0 0.25rem calc(var(--spine) + 0.95rem);
+    color: var(--ink);
+    text-decoration: none;
+    scroll-margin-top: 0.75rem;
+  }
+
+  .branch > ul > li {
+    scroll-margin-top: 0.75rem;
+  }
+
+  .name {
+    position: relative;
+    z-index: 1;
+    padding: 0.12rem 0.4rem;
+    border-radius: 4px;
+    background: var(--field);
+  }
+
+  .idea:hover .name {
+    text-decoration: underline;
+    text-decoration-color: var(--pen);
+    text-decoration-thickness: 2px;
+  }
+
+  .idea[data-on='true'] .dot {
+    border-color: var(--ink);
+    background: var(--line);
+    color: var(--on-mark);
+  }
+
+  .idea[data-done] .name::after {
+    content: ' ✓';
+    content: ' ✓' / ' done';
+    color: var(--pen);
+    font-weight: 700;
+  }
+
+  .idea[data-is='needs'] .name {
+    background: var(--mark-ground);
+  }
+
+  .idea[data-is='leads'] .name {
+    background: var(--pen-wash);
+  }
+
+  .idea[data-is='here'] .name {
+    background: var(--pen);
+    color: var(--paper);
+    font-weight: 700;
+  }
+
+  .idea[data-is='here'] .name::after {
+    color: inherit;
+  }
+
+  .idea[data-is='here'] .dot {
+    border-color: var(--pen);
+    background: var(--pen);
+    color: var(--paper);
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .wires :global(path.line) {
+    fill: none;
+    stroke-width: 1.75;
+    stroke-dasharray: 1;
+    animation: draw 0.55s var(--ease) backwards;
+  }
+
+  .wires :global(path.line.needs) {
+    stroke: var(--ink);
+  }
+
+  .wires :global(path.line.leads) {
+    stroke: var(--pen);
+  }
+
+  .wires marker .needs {
+    fill: var(--ink);
+  }
+
+  .wires marker .leads {
+    fill: var(--pen);
+  }
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wires :global(path.line) {
+      animation: none;
+    }
+  }
+
+  /* ---------- the stop: what you are looking at now ---------- */
+
+  .desk {
+    padding: 1rem 1.1rem 1.1rem;
+    border-top: 1px solid var(--rule);
+    border-radius: 0 0 10px 10px;
+    background: var(--paper);
+  }
+
+  /* on a phone the stop opens under its idea, and this is left empty */
+  .desk:empty {
+    display: none;
+  }
+
+  .tree .stop {
+    position: relative;
+    z-index: 1;
+    margin: 0.35rem 0 0.9rem calc(-0.75rem - var(--spine));
+    padding: 0.9rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--paper);
+  }
+
+  .walk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    font-size: 0.8125rem;
+  }
+
+  .where {
+    margin: 0;
+    font-family: var(--font-mono);
+    color: var(--ink-2);
+  }
+
+  .route {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-text);
+    color: var(--ink-2);
+  }
+
+  .route select {
+    width: auto;
+    max-width: 15rem;
+    min-height: 2.25rem;
+    padding-block: 0.3rem;
+    font-size: 0.8125rem;
+  }
+
+  .card:not([hidden]) {
+    display: grid;
+    gap: 1.1rem 2.25rem;
+    margin-top: 1rem;
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .card h3 {
+    margin: 0;
+    font-size: 1.1875rem;
+    line-height: 1.3;
+  }
+
+  .card h4 {
+    width: fit-content;
+    margin: 0 0 0.4rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .card h4.needs {
+    background: var(--mark-ground);
+  }
+
+  .card h4.leads {
+    background: var(--pen-wash);
+  }
+
+  .card p {
+    margin: 0.25rem 0 0;
+  }
+
+  .card dl {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0.9rem 0 0;
+  }
+
+  .card dl > div {
+    display: grid;
+    grid-template-columns: 5.4rem 1fr;
+    gap: 0.15rem 0.6rem;
+    line-height: 1.4;
+  }
+
+  .card dt {
+    color: var(--ink-2);
+  }
+
+  .card dd {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .card .links ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card .links ul + h4 {
+    margin-top: 1.1rem;
+  }
+
+  .card .links ul a {
+    font-weight: 700;
+  }
+
+  .onward {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+  }
+
+  @media (min-width: 40rem) {
+    fig-map {
+      margin: -1.5rem;
+    }
+
+    .stage {
+      padding: 1.35rem 1.25rem 1.6rem 0.75rem;
+    }
+
+    .desk {
+      padding: 1.1rem 1.5rem 1.35rem;
+    }
+  }
+
+  /* room for the four branches side by side, hanging from one line at the top */
+  @container (min-width: 36rem) {
+    .tree {
+      --columns: 4;
+      --spine: 1.6rem;
+      --mid: 1.05rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      font-size: 0.8125rem;
+    }
+
+    .root {
+      grid-column: 1 / -1;
+      font-size: 0.9375rem;
+    }
+
+    .branch {
+      position: relative;
+      padding-top: 3px;
+    }
+
+    .branch::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: calc(var(--spine) - 1.5px);
+      width: 100%;
+      height: 3px;
+      background: var(--ink-2);
+    }
+
+    .branch:last-child::before {
+      width: 3px;
+    }
+
+    .branch > ul > li:last-child::before {
+      bottom: auto;
+      height: var(--mid);
+    }
+
+    .branch h2 {
+      font-size: 0.875rem;
+    }
+  }
+
+  /* four branches, but only just: long names take two lines, and so may the titles */
+  @container (min-width: 36rem) and (max-width: 45rem) {
+    .tree {
+      --spine: 1.3rem;
+    }
+
+    .branch h2 {
+      min-height: 3.5rem;
+    }
+
+    .name {
+      padding-inline: 0.3rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .tree {
+      --mid: 1.375rem;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .desk .card:not([hidden]) {
+      grid-template-columns: 1fr 1fr;
+      align-content: start;
+      min-height: 14rem; /* so the page below does not jump at every stop */
+    }
+  }
+</style>
+
+<script>
+  import { reducedMotion } from '../../lib/fig';
+  import { IDEAS, ROUTES } from '../../data/map';
+  import { wire, type Spot } from '../../lib/map';
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const needs = new Map(IDEAS.map((idea) => [idea.id, Object.keys(idea.needs)]));
+
+  class FigMap extends HTMLElement {
+    tree!: HTMLElement;
+    stop!: HTMLElement;
+    ideas = new Map<string, HTMLAnchorElement>();
+    here = IDEAS[0].id;
+    route = ROUTES[0];
+    /** how far along the route we are, which stays put on a side trip */
+    at = 0;
+    drawn = '';
+
+    connectedCallback() {
+      this.tree = this.querySelector('[data-tree]')!;
+      this.stop = this.querySelector('[data-stop]')!;
+      this.querySelectorAll<HTMLAnchorElement>('a.idea').forEach((a) => this.ideas.set(a.dataset.idea!, a));
+
+      // every name of an idea, on the tree or in a card, goes to that idea
+      this.addEventListener('click', (e) => {
+        const id = (e.target as Element).closest<HTMLElement>('[data-idea]')?.dataset.idea;
+        if (!id || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        this.visit(id, !(e.target as Element).closest('a.idea'));
+      });
+      this.querySelector('[data-back]')!.addEventListener('click', () => this.walk(-1));
+      this.querySelector('[data-next]')!.addEventListener('click', () => this.walk(1));
+      const pick = this.querySelector<HTMLSelectElement>('[data-route]')!;
+      const choose = () => {
+        this.follow(pick.value);
+        this.visit(this.route.stops.includes(this.here) ? this.here : this.route.stops[0], false);
+      };
+      pick.addEventListener('input', choose);
+      pick.addEventListener('change', choose);
+
+      this.ticks();
+      addEventListener('pageshow', () => this.ticks());
+      addEventListener('hashchange', () => this.asked && this.visit(this.asked, false));
+
+      // the idea in the address, or the first stop that has not been read yet
+      const start = this.asked ?? this.route.stops.find((id) => !this.done(id)) ?? this.route.stops[0];
+      const home = ROUTES.find((r) => r.stops.includes(start))!;
+      pick.value = home.id;
+      this.follow(home.id);
+      this.show(start);
+      if ('ResizeObserver' in window) new ResizeObserver(() => this.settle()).observe(this.tree);
+      document.fonts?.ready.then(() => this.wires());
+    }
+
+    /** the idea named in the address, as in /map#attention */
+    get asked() {
+      const id = decodeURIComponent(location.hash.slice(1));
+      return this.ideas.has(id) ? id : undefined;
+    }
+
+    get narrow() {
+      return getComputedStyle(this.tree).getPropertyValue('--columns').trim() !== '4';
+    }
+
+    done(id: string) {
+      return this.ideas.get(id)!.hasAttribute('data-done');
+    }
+
+    /** Chapters whose last question was opened. Check.astro writes the list, in this browser only. */
+    ticks() {
+      let read: string[] = [];
+      try {
+        read = JSON.parse(localStorage.getItem('chapters-done') ?? '[]');
+      } catch {
+        // storage is switched off, or holds something else: no ticks
+      }
+      this.ideas.forEach((a) => a.toggleAttribute('data-done', Array.isArray(read) && read.includes(a.dataset.page!)));
+    }
+
+    follow(id: string) {
+      this.route = ROUTES.find((r) => r.id === id) ?? ROUTES[0];
+      this.at = Math.max(0, this.route.stops.indexOf(this.here));
+      this.ideas.forEach((a, idea) => (a.dataset.on = String(this.route.stops.includes(idea))));
+    }
+
+    walk(by: number) {
+      const { stops } = this.route;
+      const aside = stops[this.at] !== this.here;
+      // coming back from a side trip, Back returns to where you left the route
+      const to = aside && by < 0 ? this.at : this.at + by;
+      this.visit(stops[to >= stops.length ? 0 : Math.max(0, to)], true);
+    }
+
+    /** Go to an idea. `follow` brings it into view; otherwise the page stays where it is. */
+    visit(id: string, bring: boolean) {
+      const target = this.ideas.get(id)!;
+      const held = this.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined;
+      const before = target.getBoundingClientRect().top;
+      this.show(id);
+      history.replaceState(null, '', `#${id}`);
+
+      // on a phone the open card moves with the idea, so keep what was tapped under the finger
+      const moved = target.getBoundingClientRect().top - before;
+      if (moved) scrollBy({ top: moved, behavior: 'instant' });
+      if (held?.isConnected && this.stop.contains(held)) held.focus({ preventScroll: true });
+      else if (held && !held.isConnected) target.focus({ preventScroll: true });
+      if (bring && this.narrow) target.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'instant' : 'smooth' });
+    }
+
+    show(id: string) {
+      this.here = id;
+      const { stops } = this.route;
+      const on = stops.indexOf(id);
+      if (on >= 0) this.at = on;
+
+      this.ideas.forEach((a, other) => {
+        const is = other === id ? 'here' : needs.get(id)!.includes(other) ? 'needs' : needs.get(other)!.includes(id) ? 'leads' : '';
+        if (is) a.dataset.is = is;
+        else delete a.dataset.is;
+        if (is === 'here') a.setAttribute('aria-current', 'step');
+        else a.removeAttribute('aria-current');
+      });
+
+      const card = this.querySelector(`[data-card="${id}"]`)!.cloneNode(true) as HTMLElement;
+      this.querySelector('[data-slot]')!.replaceChildren(...card.childNodes);
+      this.querySelector('[data-where]')!.textContent =
+        on >= 0 ? `Stop ${on + 1} of ${stops.length}` : `A side trip from stop ${this.at + 1}`;
+      this.querySelector<HTMLButtonElement>('[data-back]')!.disabled = on === 0;
+      this.querySelector('[data-next]')!.textContent = this.at === stops.length - 1 ? 'Start over' : 'Next';
+      this.settle();
+    }
+
+    /** Put the open card where there is room for it: under the tree, or under its idea on a phone. */
+    settle() {
+      const home = this.narrow ? this.ideas.get(this.here)!.parentElement! : this.querySelector<HTMLElement>('[data-desk]')!;
+      if (this.stop.parentElement !== home) home.append(this.stop);
+      this.wires();
+    }
+
+    wires() {
+      const frame = this.tree.getBoundingClientRect();
+      const spot = (id: string): Spot => {
+        const a = this.ideas.get(id)!;
+        const dot = a.querySelector('.dot')!.getBoundingClientRect();
+        const name = a.querySelector('.name')!.getBoundingClientRect();
+        return { x: dot.left + dot.width / 2 - frame.left, y: dot.top + dot.height / 2 - frame.top, r: dot.width / 2, right: name.right - frame.left };
+      };
+      const here = spot(this.here);
+      // The arrows may use the space left of the first line of dots. On a phone they stay a little
+      // further in, so that they pass behind the open card instead of beside it.
+      const room = Math.max(0, spot(IDEAS[0].id).x - here.r + (this.narrow ? -5 : 4));
+      const draw = (kind: string, from: Spot, to: Spot, i: number) => {
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('class', `line ${kind}`);
+        path.setAttribute('d', wire(from, to, room));
+        path.setAttribute('pathLength', '1');
+        path.setAttribute('marker-end', `url(#tip-${kind})`);
+        path.style.animationDelay = `${i * 60}ms`;
+        return path;
+      };
+      const into = needs.get(this.here)!.map((id, i) => draw('needs', spot(id), here, i));
+      const out = IDEAS.filter((idea) => this.here in idea.needs).map((idea, i) => draw('leads', here, spot(idea.id), into.length + i));
+      const lines = [...into, ...out];
+      const shape = lines.map((line) => line.getAttribute('d')).join();
+      if (shape === this.drawn) return; // nothing moved, so do not draw them all over again
+      this.drawn = shape;
+      this.querySelector('[data-lines]')!.replaceChildren(...lines);
+    }
+  }
+
+  customElements.define('fig-map', FigMap);
+</script>

@@ -5,6 +5,7 @@ const PARTS = 3;
 const jobs = [
   ['lessons', 'scripts/lab-test.mjs'],
   ['scenes', 'scripts/scene-test.mjs'],
+  ['map', 'scripts/map-test.mjs'],
   ...Array.from({ length: PARTS }, (_, i) => [`pages ${i + 1} of ${PARTS}`, 'scripts/smoke.mjs', `--part=${i + 1}/${PARTS}`]),
 ];
 const results = await Promise.all(

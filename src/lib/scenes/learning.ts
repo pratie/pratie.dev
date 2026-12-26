@@ -14,7 +14,7 @@ export const training: Scene = {
   alt: 'Eight words in a row, with an attention plate and eight feed-forward blocks above them. Guesses rise to the top all at once, are compared with the real next words, and red lines run back down through the plates.',
   camera: { yaw: 18, pitch: 18 },
   pad: [18, 14, 18, 14],
-  shape: [0.5, 0.78],
+  shape: [0.5, 0.54],
   steps: ['The text', 'Guess', 'Compare', 'Blame', 'Nudge', 'After 500 rounds'],
   build({ step }) {
     const [TEXT, GUESS, COMPARE, BLAME, NUDGE, LATER] = range(6);

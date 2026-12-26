@@ -40,7 +40,7 @@ export const detectors: Scene = {
         solids.push(box(`d${i}`, cell(i), [0.52, 0.14 + up, 0.52], tone));
       });
     if (step === 1) range(ROWS).forEach((r) => solids.push(arc(`ask${r}`, [-3.7, 0.5, -0.75 + r * 0.52], [-1.4, 0.2, (r - 2.5) * 0.62], 0.55, 'pen', { arrow: true, weight: 1.3 })));
-    if (step === 2) solids.push(label('hot', [tx, 0.14 + COLOUR.fires.sky * 1.15, tz], String(COLOUR.fires.sky), { dy: -13, bold: true }));
+    if (step === 2) solids.push(label('hot', [tx, 0.14 + COLOUR.fires.sky * 1.15, tz], String(COLOUR.fires.sky), { dy: -18, bold: true }));
     if (step === 3)
       COLOUR.pushes.slice(0, 5).forEach((w, i) => {
         const z = (i - 2) * 1.02;
@@ -52,7 +52,7 @@ export const detectors: Scene = {
         const x = -3.6 + i * 1.6;
         solids.push(box(i === 0 ? `d${AT}` : `try${i}`, [x, 0, 0], [0.95, 0.1 + Math.max(0, v) * 1.15, 0.95], v > 0.05 ? 'mark' : 'paper', { from: [tx, 0, tz] }));
         solids.push(label(`tryl${i}`, [x, 0, 0.6], w, { dy: 18, tone: v > 0.3 ? 'ink' : 'soft', bold: i === 0 }));
-        solids.push(label(`tryn${i}`, [x, 0.1 + Math.max(0, v) * 1.15, -0.2], v < 0 ? 'quiet' : n1(v), { dy: -12, tone: 'soft' }));
+        solids.push(label(`tryn${i}`, [x, 0.1 + Math.max(0, v) * 1.15, -0.2], v < 0 ? 'quiet' : n1(v), { dy: -24, tone: 'soft' }));
       });
     return {
       solids,
@@ -81,24 +81,24 @@ const UNTIL = [3, 6, 9, 11, 12];
 
 export const guesses: Scene = {
   alt: 'A city of bars. Going right means deeper into the model, and each row is a word it might say next. Early on “now” and “not” are tall, then “bright” and “dark”, then “blue”, and at the very end “the”.',
-  camera: { yaw: 24, pitch: 32 },
+  camera: { yaw: 24, pitch: 36 },
   pad: [16, 66, 26, 14],
-  shape: [0.56, 0.86],
+  shape: [0.6, 0.72],
   steps: UNTIL.map((n) => `Layer ${n}`),
   build({ step }) {
     const solids: Solid[] = [];
     const until = UNTIL[step];
     TRACKED.forEach((w, r) => {
-      const z = (r - 2.5) * 0.92;
+      const z = (r - 2.5) * 1.3;
       range(12).forEach((k) => {
         const p = TRACK[w][k + 1];
         const on = k < until;
         const x = (k - 5.5) * 0.78;
-        solids.push(box(`${r}-${k}`, [x, 0, z], [0.62, on ? 0.05 + p * 6 : 0.04, 0.7], on ? (p > 0.03 ? TONES[r] : 'paper') : 'ghost'));
+        solids.push(box(`${r}-${k}`, [x, 0, z], [0.62, on ? 0.05 + p * 6 : 0.04, 0.9], on ? (p > 0.03 ? TONES[r] : 'paper') : 'ghost'));
       });
       solids.push(label(`w${r}`, [4.75, 0, z], clean(w), { anchor: 'start', dx: 8, dy: 2, bold: w === ' blue', tone: w === ' blue' ? 'pen' : 'soft' }));
     });
-    solids.push(line('deep', [[-4.6, 0.01, 3], [4.6, 0.01, 3]], 'soft', { arrow: true, weight: 1.2 }), label('dl', [0, 0, 3], 'deeper into the model', { tone: 'soft', dy: 15 }));
+    solids.push(line('deep', [[-4.6, 0.01, 4], [4.6, 0.01, 4]], 'soft', { arrow: true, weight: 1.2 }), label('dl', [0, 0, 4], 'deeper into the model', { tone: 'soft', dy: 24 }));
     const now = sky.lens[until * 2];
     return {
       solids,
@@ -128,8 +128,8 @@ const CUTS = [
 export const without: Scene = {
   alt: 'The machine three times. First whole, then with its attention plates missing, then with its feed-forward blocks missing. The four best guesses on the right change each time.',
   camera: { yaw: 27, pitch: 27 },
-  pad: [18, 60, 26, 14],
-  shape: [0.52, 0.82],
+  pad: [18, 80, 26, 14],
+  shape: [0.52, 0.62],
   steps: CUTS.map((c) => c.name),
   build({ step }) {
     const solids: Solid[] = [];
@@ -171,7 +171,7 @@ export const roles: Scene = {
   alt: 'Three piles of cubes, one gigabyte each. The feed-forward pile is large and fixed. The attention pile is small and fixed. A yellow pile of attention’s notes grows with the length of the chat.',
   camera: { yaw: 28, pitch: 32 },
   pad: [16, 14, 30, 14],
-  shape: [0.52, 0.84],
+  shape: [0.52, 0.56],
   steps: ['The weights', 'A short chat', 'A longer chat', 'A whole book'],
   build({ step }) {
     const solids: Solid[] = [];

@@ -1,0 +1,61 @@
+---
+title: What happens when you press enter?
+short: The whole machine
+description: You type a few words and an answer comes back. Follow three words all the way through the model and out the other side, and you will have met every idea in this series.
+date: 2026-12-26
+series: inference-3d
+chapter: 1
+related:
+  - how-llms-work
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+You type "The sky is" and press enter. A moment later the model writes "blue".
+
+What happened in that moment? Something had to turn your words into numbers, push those numbers through billions of other numbers, and turn the result back into a word. Then it had to do nearly all of that again for the next word. And again.
+
+Press **Next** and watch it happen. You can drag the picture to turn it.
+
+<Scene name="machine">
+  The three words and their token ids are real GPT-2 values. The number of layers, the shape of the blocks and the
+  final scores are simplified so you can see them.
+</Scene>
+
+## The one thing to notice
+
+Look at the last step. The new word goes back to the start, and the machine runs again.
+
+That is how every chat model writes. One small piece of text at a time, and each piece needs a trip through the whole model. A piece is called a **token**, and it is often a word or part of one. The billions of numbers inside the model are its **weights**. They were set during training, and they do not change while it answers you.
+
+Using a model that has already been trained is called **inference**. Training happens once. Inference happens for every word, for every person, for as long as the model is used.
+
+Now put a size on it. A model with 8 billion weights, at one byte each, is 8 GB. To write one token, the chip has to read nearly all of those 8 GB out of memory. That is about the size of a film. For one token.
+
+So how does an answer come back at 100 tokens a second? And how can one machine do it for fifty people at once?
+
+That is the puzzle this series is about, and the people who work on it are called **inference engineers**. What I like about it is that most of the tricks are not complicated. Each one starts with somebody looking at the machine and asking: wait, why are we doing that twice?
+
+## How to read the pictures
+
+Every picture here uses the same materials, so you only have to learn them once.
+
+- **Paper** is text, or a place waiting to be filled.
+- **Dark blocks** are the model's weights. They are heavy, and they never change.
+- **Blue** is whatever is working right now.
+- **Yellow** is something worth keeping, or something being paid attention to.
+- **Red** is waste, or a mistake.
+
+Wherever you see a lot of red, there is a trick that removes it. Finding that trick is usually the point of the chapter.
+
+## The route
+
+The first half is about how the machine thinks. [Tokenization](/inference-3d/tokenization) cuts the text. [Embeddings](/inference-3d/embeddings) turn the pieces into something with meaning. [Attention](/inference-3d/attention) lets them read each other. Then [the paper that started it](/inference-3d/attention-is-all-you-need), and [what "encoding" and "decoding" really mean](/inference-3d/encoding-and-decoding).
+
+The second half is about making it fast. [The KV cache](/inference-3d/kv-cache) stops it repeating itself. [GPU memory](/inference-3d/gpu-memory) is where it all has to fit. [Batching](/inference-3d/continuous-batching), [speculation](/inference-3d/speculative-decoding), [quantization](/inference-3d/quantization) and [routing](/inference-3d/model-routing) each remove a different kind of waste. Then we take it to [every kind of device](/inference-3d/every-device), and finish by [putting all of it on one GPU](/inference-3d/inference-optimization).
+
+<Check q="A model is writing a 200-token answer. How many times do its weights get read from memory?">
+  About 200 times, once for each token. Nearly everything in the second half of this series is a way to read them fewer
+  times, read less each time, or share one reading between many people.
+</Check>

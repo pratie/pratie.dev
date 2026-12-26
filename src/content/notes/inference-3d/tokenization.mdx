@@ -1,0 +1,68 @@
+---
+title: Why does a model never see a letter?
+short: Tokenization
+description: Before a model reads anything, the text is cut into pieces from a fixed list. Where the cuts fall decides how much work every answer takes.
+date: 2026-12-26
+series: inference-3d
+chapter: 2
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+Ask a model how many times the letter r appears in "strawberry" and it may get it wrong. This is a system that can write working code. How can it fail to count to three?
+
+Because it never saw the letters. By the time your text reaches the model it has been cut into pieces, and each piece has been swapped for a number. The model gets two or three numbers in a row. The r's are gone.
+
+Those pieces are **tokens**, and cutting text into them is **tokenization**.
+
+## Why not letters, or words?
+
+Both sound simpler, so why not use one of them?
+
+<Scene name="cuts">
+  The same sentence cut three ways. The middle row is the real GPT-2 tokenizer. Notice that "Eiffel" becomes three pieces.
+</Scene>
+
+**Letters** give you a tiny list to learn, maybe a hundred symbols. But the sentence becomes very long, and the model needs one full pass for every piece it writes. Four times the pieces means about four times the work.
+
+**Words** make the sentence short. But the list never ends. New names, typos, code, every language on earth. And what do you do with a word that is not on the list?
+
+Tokens sit in the middle. Common words get one piece. Rare words are built from smaller pieces. Nothing is ever missing, because in the worst case you can fall back to single bytes.
+
+## Who decides the pieces?
+
+Nobody sits down and writes the list. It is learned by counting, and the method is so simple you can do it by hand.
+
+Start with single letters. Find the two neighbours that appear side by side most often. Glue them together into one piece. Then count again, and repeat.
+
+<Scene name="merge">
+  A made-up pile of twenty words, with how often each one appears on the left. The merges are worked out by the real algorithm.
+</Scene>
+
+This is **byte-pair encoding**, or BPE. "low" becomes a single piece because it is everywhere, in "low", "slow" and "lower". GPT-2 did this 50,000 times on a large amount of web text, and with its 256 starting bytes and one special marker that gives a list of 50,257 tokens. Newer models often have 100,000 to 200,000.
+
+The space usually belongs to the word after it. So " sky" with a space and "sky" without one are two different tokens. That looks odd, but it means the text can be glued back together exactly.
+
+## What this does to your bill
+
+Each token written is one pass through the model. So a tokenizer that needs fewer tokens for the same text makes everything after it cheaper, before anyone has touched a GPU.
+
+It also means the same sentence does not cost the same in every language. If the counting was done mostly on English, English words get long, neat pieces, and other languages are chopped into crumbs. More tokens, more passes, more money, for the same meaning.
+
+## What is changing
+
+BPE has been used for language since about 2016, and people are still asking whether the cuts are in the right place.
+
+One idea is to let a piece cross a space. [SuperBPE](https://arxiv.org/abs/2503.13423) learns pieces like "by the way" as a single token. With a list of 200,000 tokens its authors needed up to 33% fewer tokens for the same text, and 27% less computing to run the model.
+
+The other idea is to have no fixed list at all. Meta's [Byte Latent Transformer](https://arxiv.org/abs/2412.09871) reads raw bytes and makes its own groups as it goes: long groups where the text is easy to predict, short ones where it is surprising. [H-Net](https://arxiv.org/abs/2507.07955) learns where to cut as part of training. Both are research, and the models you use today still have a fixed list. But I like the question behind them. Why should the cuts be decided before the model has learned anything?
+
+<Check q="Why does a model find it easier to write a poem than to count the letters in a word?">
+  A poem is made of tokens it has seen used in millions of sentences. The letters inside a token are not visible to it. It
+  can only know them the way you know a phone number, by having memorised the spelling.
+</Check>
+
+## To go deeper
+
+[How an LLM works](/notes/how-llms-work) has a tokenizer you can type into. The original paper on BPE for language is [Sennrich, Haddow and Birch](https://arxiv.org/abs/1508.07909), and it is short and readable.

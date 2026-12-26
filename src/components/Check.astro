@@ -1,0 +1,45 @@
+---
+// One question to answer before moving on. The answer stays folded until it is asked for.
+interface Props {
+  q: string;
+}
+
+const { q } = Astro.props;
+---
+
+<details class="check">
+  <summary><span>Check yourself</span> {q}</summary>
+  <div><slot /></div>
+</details>
+
+<style>
+  .check {
+    margin-block: 2rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px dashed var(--rule);
+    border-radius: 10px;
+    background: var(--field);
+  }
+
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  summary span {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+
+  div > :global(:first-child) {
+    margin-top: 0.75rem;
+  }
+
+  div > :global(:last-child) {
+    margin-bottom: 0;
+  }
+</style>

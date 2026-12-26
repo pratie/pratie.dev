@@ -1,0 +1,83 @@
+---
+title: "Encoding and decoding: one pair of words, three meanings"
+short: Encoding and decoding
+description: The tokenizer encodes. The transformer has an encoder. The GPU has a decode phase. Three different things share two names, and once they are pulled apart a lot of confusing sentences become clear.
+date: 2026-12-26
+series: inference-3d
+chapter: 6
+prereqs:
+  - note: inference-3d/attention-is-all-you-need
+    why: Where the two towers come from.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+Here are three sentences you might read on the same afternoon.
+
+- "First, **encode** the prompt."
+- "GPT is a **decoder**-only model."
+- "**Decode** is slower than prefill."
+
+They sound like they are about one thing. They are about three. If "encoding" and "decoding" have never quite made sense to you, this is probably why.
+
+What they share is a general idea. To encode is to turn something into a form that is easier to work with. To decode is to turn it back into something you can use. The question to ask each time is: from what, into what?
+
+## Meaning 1: text and numbers
+
+In code you will see `tokenizer.encode(text)` and `tokenizer.decode(ids)`. This is [chapter 2](/inference-3d/tokenization). Encoding turns text into token ids. Decoding turns ids back into text.
+
+It runs on the ordinary processor, takes very little time, and has no intelligence in it. It is a dictionary.
+
+## Meaning 2: two kinds of tower
+
+This one is about the shape of the model. An **encoder** reads. A **decoder** writes. And the real difference between them is one rule: who is allowed to look at whom.
+
+<Scene name="families">
+  Each row is a word that is reading, and each raised tile is a word it may look at. Seven words, as an example.
+</Scene>
+
+An encoder may look in both directions. That is good for understanding. In "he sat on the bank of the river", the word that explains "bank" comes *after* it.
+
+A decoder may only look back, because it has to work in a world where the next word does not exist yet.
+
+So why did decoder-only models win for chat? Think about what a conversation is. Your question, the answer, your next question. It is all one growing text. If you can read and write with the same tower, you do not need two, and everything the model learns about reading also helps it write. There is a practical reason too, and it matters for this series: a word that never looks ahead never has to change when new words arrive. So its work [can be saved](/inference-3d/kv-cache).
+
+Encoders did not disappear. They moved to the jobs they are good at:
+
+- Search and sorting, where the text is already complete. [ModernBERT](https://arxiv.org/abs/2412.13663) is a recent encoder built for that.
+- Reading pictures and sound. When a chat model looks at your photo, there is usually an image encoder in front of it.
+- Jobs where a long input becomes a different output. Google brought the two-tower design back with [T5Gemma 2](https://arxiv.org/abs/2512.14856), and reports that it does well on long inputs.
+
+## Meaning 3: two phases of work
+
+The last pair is about time. When a decoder-only model answers you, it goes through two phases that feel completely different to the GPU.
+
+<Scene name="phases">
+  A six-token question and a four-token answer, both made up. The passes are counted from the picture.
+</Scene>
+
+**Prefill** is reading your prompt. All its tokens are known, so they go through side by side. The GPU has plenty to calculate, and it is limited by how fast it can calculate. This phase decides how long you wait for the first word.
+
+**Decode** is writing the answer, one token for each pass. There is little to calculate, but the whole model still has to be read from memory each time. So it is limited by how fast the memory is. This phase decides how fast the words appear after that.
+
+Which means one chip can be good at one phase and average at the other. We will see a real example of that when we get to [every kind of device](/inference-3d/every-device). Large services even [use separate GPUs for the two](https://arxiv.org/abs/2401.09670).
+
+## The three side by side
+
+| When someone says | They mean | What goes in, what comes out |
+| --- | --- | --- |
+| encode / decode a string | the tokenizer | text to ids, and ids to text |
+| encoder / decoder model | the shape of the model | words to understanding, and understanding to words |
+| prefill / decode | the phase of the work | the whole prompt at once, then one token at a time |
+
+And yes, this means a decoder-only model *reads* your prompt with its decoder, in a phase that is *not* called decode, after a tokenizer has *encoded* it. The names grew up separately and nobody went back to tidy them.
+
+<Check q="ChatGPT is a decoder-only model. Does that mean it cannot understand your question?">
+  No. "Decoder" only says that each word may look back and not ahead. By the time the last word of your question is
+  processed, it can see the entire question. Understanding and writing happen in the same tower.
+</Check>
+
+## To go deeper
+
+[Prefill and decode](/inference-engineering/prefill-and-decode) measures the two phases and explains what limits each. [One request](/inference-engineering/one-request) follows a single call from start to finish.

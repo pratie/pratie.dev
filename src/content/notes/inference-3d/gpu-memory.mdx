@@ -1,0 +1,74 @@
+---
+title: What is actually filling up the GPU?
+short: GPU memory
+description: An H100 has 80 GB. A model goes in, then the conversations, and suddenly there is no room. Where it goes, how half of it used to be wasted, and what to do when it runs out.
+date: 2026-12-26
+series: inference-3d
+chapter: 8
+prereqs:
+  - note: inference-3d/kv-cache
+    why: The cache is the part of memory that grows, and most of this chapter is about it.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import { cacheGb } from '../../../lib/scenes/memory';
+
+At some point everyone who runs a model meets this line: *CUDA out of memory*.
+
+The model fits. You checked. 70 GB of weights on an 80 GB card. It worked when you tried it. Then a few real users arrived and it fell over. So what took the last 10 GB?
+
+Here is the card as a tray. Every cube is one gigabyte.
+
+<Scene name="tray">
+  Worked out from the published sizes of the two models, with 4 GB set aside for working space, which is my assumption.
+  Each gigabyte is 1,000,000,000 bytes.
+</Scene>
+
+Try this: leave the model alone and drag **People chatting** to the right. Then put it back and drag the length of each chat. Then switch the weights to 4 bits, and see how many people that lets in.
+
+Three things live on the tray. The **weights**, dark, a fixed size. A bit of **working space**, white, for results that are needed only for a moment. And the **conversations**, yellow, which are the [KV cache](/inference-3d/kv-cache). Yellow is the only part that grows. One 8K-token chat with the 70B model is {cacheGb(1, 8).toFixed(1)} GB.
+
+So the question "how many users can this GPU serve?" is mostly a packing question. Take the size of the tray. Remove the weights and the working space. Divide what is left by the size of one conversation.
+
+## Half the shelf used to be empty
+
+There is a catch in "the size of one conversation". When a request arrives, how long will the answer be? Nobody knows. It could be ten words or a thousand.
+
+The first systems played it safe and booked space for the longest possible answer. Imagine a restaurant that gives every couple a table for twelve, in case their friends come.
+
+<Scene name="pages">
+  Made-up chats on 48 slots. Real pages often hold 16 tokens or more, and there are thousands of them.
+</Scene>
+
+The team behind [vLLM](https://arxiv.org/abs/2309.06180) measured this in 2023. In the systems they looked at, only 20% to 38% of the memory set aside for the cache was holding real tokens. The rest was booked and empty.
+
+Their fix came from an old idea. Your laptop's operating system has the same problem, with many programs that do not know how much memory they will need. It cuts memory into small **pages** and hands them out one at a time. A program's pages can be scattered anywhere, as long as there is a list saying where they are.
+
+They did the same for the cache and called it **PagedAttention**. At most one page for each chat is partly empty. And because the pages are looked up through a list, two lists can point to the same page. That is how [shared prefixes](/inference-3d/kv-cache#sharing-it) are stored only once.
+
+I like this one because nothing about the model changed. No new maths. Somebody noticed that a problem in AI was a problem operating systems had already solved sixty years ago.
+
+## When it is still not enough
+
+You asked a question, read the answer, and went to make coffee. Your conversation is sitting in the most expensive memory in the building. Should it be?
+
+Throwing it away means reading the whole chat again when you come back. But there is something in between: move it somewhere slower and cheaper.
+
+<Scene name="tiers">
+  Rounded. The GPU speed is from NVIDIA's H100 page, and the RAM speed is one direction of its cable. The figures for the
+  SSD and the network are ballpark numbers I picked, and yours will differ.
+</Scene>
+
+Even from an SSD, getting a conversation back usually takes a fraction of a second. Reading 8,000 tokens again on a busy server can take longer, and it uses up computing that other people are waiting for. Tools such as [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo) and [LMCache](https://github.com/LMCache/LMCache) move conversations up and down these stairs automatically.
+
+This matters most for agents. An agent calls a tool, waits ten seconds, reads the result, and calls the next one. Its context can be enormous, and it goes idle all the time.
+
+<Check q="A card has 80 GB, the model takes 35 GB and working space takes 4 GB. Each conversation needs 2.7 GB. How many fit?">
+  41 GB are left, and 41 divided by 2.7 is about 15. Store the cache in 8 bits and each one needs half as much, so about 30
+  fit. That is the kind of sum that decides how many GPUs a company buys.
+</Check>
+
+## To go deeper
+
+[GPUs](/inference-engineering/gpus) explains what is inside the card and why its memory is built the way it is. [Many GPUs](/inference-engineering/many-gpus) is for when one tray is not enough.

@@ -2,7 +2,10 @@
 import Base from '../layouts/Base.astro';
 import LabRail from '../components/LabRail.astro';
 import BatchTrace from '../components/figures/BatchTrace.astro';
+import Scene from '../components/figures/Scene.astro';
+import {allNotes,inSeries,noteUrl} from '../lib/notes';
 import {groups,lessons,labUrl} from '../data/lab';
+const chapters=inSeries(await allNotes(),'inference-3d');
 ---
 <Base title="Inference lab">
   <LabRail slot="rail"/>
@@ -11,6 +14,17 @@ import {groups,lessons,labUrl} from '../data/lab';
       <h1>Inference lab</h1>
       <p class="lede">I want to understand what it takes to run an inference service for small companies. I’m starting with one question at a time.</p>
       <a id="resume" href="/lab/attention">Start with attention</a>
+    </section>
+    <section class="machine">
+      <h2>What happens when you press enter?</h2>
+      <p>You type three words and the model writes a fourth. Step through the machine and see where that word comes from. Drag to turn it.</p>
+      <Scene name="machine">
+        The words and their ids are real GPT-2 values. The layers and scores are simplified. This is the first of fourteen chapters
+        in <a href="/inference-3d">Inference in 3D</a>.
+      </Scene>
+      <ol class="chapters">{chapters.map((note)=><li>
+        <a href={noteUrl(note.id)}><span>{note.data.chapter}</span>{note.data.title}</a>
+      </li>)}</ol>
     </section>
     <section class="experiment">
       <h2>Can a faster server feel slower?</h2>
@@ -35,7 +49,8 @@ import {groups,lessons,labUrl} from '../data/lab';
   </div>
 </Base>
 <style>
-  .experiment,.path {margin-top:3.5rem}
+  .machine,.experiment,.path {margin-top:3.5rem}
+  .hello + .machine {margin-top:2.5rem}
   h2 {font-size:1.45rem}
   h3 {margin-top:2rem;font-size:1.05rem}
   .lede {margin-bottom:.7rem}

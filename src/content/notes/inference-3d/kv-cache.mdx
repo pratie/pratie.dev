@@ -1,0 +1,75 @@
+---
+title: "The KV cache: notes a model keeps for itself"
+short: The KV cache
+description: Without it, a model would redo all of its earlier work for every new word. With it, writing becomes fast, and memory becomes the thing everyone fights over.
+date: 2026-12-26
+series: inference-3d
+chapter: 7
+prereqs:
+  - note: inference-3d/attention
+    why: The cache holds keys and values, so you need to know what those are.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import kv from '../../../data/bench/kvcache.json';
+import { count, span } from '../../../lib/calcs';
+import { cacheGb, MODELS } from '../../../lib/scenes/memory';
+
+export const longest = kv.totals[kv.totals.length - 1];
+
+A model has written 999 words and is about to write the next one. To do that, attention needs the keys and values of all 999 words before it.
+
+It worked all of those out a moment ago, for word 999. And before that for word 998. They have not changed, because a word [never looks ahead](/inference-3d/encoding-and-decoding#meaning-2-two-kinds-of-tower), so nothing that comes later can affect it.
+
+So why work them out again?
+
+<Scene name="kv">
+  A made-up model with three layers, reading four words and then writing. Switch the cache on and step through again. Watch
+  the red.
+</Scene>
+
+Without a cache, nearly every block is red: work that was already done, done again, with the same result. With a cache each new word adds one column and reads the rest. That shelf of saved keys and values is the **KV cache**.
+
+## How much does it save?
+
+I had GPT-2 write {longest.tokens} tokens on my laptop, once with the cache and once without. With it: {span(longest.with_s)}. Without it: {span(longest.without_s)}. The text was identical. [The longer chapter](/inference-engineering/kv-cache#how-much-does-it-save) has the full chart.
+
+And the gap keeps growing. Without a cache each word costs a bit more than the last, because there is more to redo. With one, the calculation for each word stays almost the same size.
+
+There is no real decision to make here. Every serious system uses it. The interesting part is what it costs.
+
+## You pay in memory
+
+The size is easy to work out. For each token, each layer keeps one key and one value. Llama 3 70B has 80 layers, and in each one the keys come to 1,024 numbers, and so do the values. At 2 bytes a number:
+
+2 × 80 × 1,024 × 2 bytes = {count((MODELS[1].perToken * 2) / 1000)} KB for **one token**.
+
+That sounds harmless. But a chat of 8,000 tokens then needs {cacheGb(1, 8).toFixed(1)} GB. For one person. Twelve people like that would fill a 32 GB gaming card, before you have put a model on it.
+
+This is worth sitting with for a moment. The weights are a fixed cost that everyone shares. The cache is a cost *for each person*, and it grows while they talk. So when a server is "full", it is usually not out of computing power. It is out of shelf space.
+
+## Making the shelf smaller
+
+Once you see it that way, a lot of recent work turns out to be about one number, the bytes kept for each token.
+
+- **Keep fewer copies.** Heads [share or compress](/inference-3d/attention#the-bill) their keys and values.
+- **Keep them in fewer bits.** Storing the cache in 8 bits instead of 16 fits twice as much. A [vLLM study from May 2026](https://vllm.ai/blog/2026-05-11-turboquant) found this costs next to nothing in quality, while the 3-bit versions they tried could do real damage.
+- **Keep notes instead of words.** DeepSeek-V4 squashes old tokens together before storing them, which is how it gets by with [a tenth of the cache](https://huggingface.co/blog/deepseekv4) of the model before it at a million tokens.
+
+## Sharing it
+
+One more thing, and it is the one that saves real money.
+
+Say you have an assistant with a 3,000-token instruction at the start of every chat. The keys and values for those 3,000 tokens are the same for every user, because nothing before them is different. So work them out once, and let everyone read them. This is **prefix caching**, and it is why many providers charge less for "cached input".
+
+It only works from the beginning, up to the first token that differs. Put today's date and time at the very top of your prompt, and you have just made every request unique from the first line. Put it at the end instead, and everything above it can be reused.
+
+<Check q="Two users send the same long document with different questions. Should the question go before or after the document?">
+  After. Then the document is a shared beginning and its cache can be reused. If the question comes first, the two requests
+  differ from the first few tokens, and the whole document has to be processed twice.
+</Check>
+
+## To go deeper
+
+[The longer KV cache chapter](/inference-engineering/kv-cache) has the measurements, a calculator for your own model, and what to do when text gets very long. Next here: [where the shelf actually lives](/inference-3d/gpu-memory).

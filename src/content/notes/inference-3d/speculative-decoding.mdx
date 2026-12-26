@@ -1,0 +1,67 @@
+---
+title: How do you write five words in the time of one?
+short: Speculative decoding
+description: Checking a guess is much cheaper than coming up with the answer. So let a small, quick model guess ahead, and let the large one mark its homework.
+date: 2026-12-26
+series: inference-3d
+chapter: 10
+prereqs:
+  - note: inference-3d/kv-cache
+    why: The large model relies on its cache to check several guesses in one pass.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import spec from '../../../data/bench/spec.json';
+
+export const best = spec.runs.reduce((a, b) => (b.accept > a.accept ? b : a));
+export const worst = spec.runs.reduce((a, b) => (b.accept < a.accept ? b : a));
+export const pct = (x) => `${Math.round(x * 100)}%`;
+
+"The Eiffel Tower is located in the city of" ... you finished that before I did.
+
+Some words are hard to choose. Many are not. After "once upon a", nobody needs a giant model. But the giant model does a full pass for "time" all the same, and that pass costs exactly as much as the one for the most difficult word on the page.
+
+Can we stop paying full price for the easy words?
+
+## Check, do not write
+
+Here is the fact that makes this work. For a large model, checking five tokens takes about as long as writing one.
+
+Why? Writing goes one at a time, because each token depends on the last. But if somebody hands you five tokens that are *already there*, you can look at them all in one pass, just as you do when [reading a prompt](/inference-3d/encoding-and-decoding#meaning-3-two-phases-of-work). The slow part is hauling the weights out of memory, and you only do that once.
+
+So get a small model to guess the next few tokens, quickly. Then let the large one read the guesses and keep everything up to the first mistake.
+
+<Scene name="spec">
+  A real run from my laptop. The small model is DistilGPT-2 and the large one is GPT-2, guessing four at a time. Both of
+  them think the Eiffel Tower is in London, which tells you how small these models are.
+</Scene>
+
+This is **speculative decoding**. And here is what I find lovely about it: the answer does not change. If the large model always picks its favourite token, the text is exactly what it would have written alone. When it is choosing with some randomness, there is [a careful rule](https://arxiv.org/abs/2211.17192) for accepting guesses that keeps the odds exactly the same. You are not swapping quality for speed. You are getting back time that was being wasted.
+
+## It depends on the guesses
+
+In my runs, the share of guesses that were kept went from {pct(worst.accept)} to {pct(best.accept)}, depending on the text. Code and repeated phrases are easy to guess. Surprising text is not.
+
+If most guesses are wrong, you did the small model's work for nothing. And there is a second catch. On a busy server the chip already has [a full bus](/inference-3d/continuous-batching), and checking guesses takes seats from real people. So speculation helps most when few people are waiting, and a good system turns it down as the crowd grows.
+
+## Who should be guessing?
+
+This part has moved fast.
+
+<Scene name="drafters">
+  Made-up timings, to show the shape of the idea. The numbers of accepted tokens are examples too.
+</Scene>
+
+At first the guesser was a separate, smaller model. But why run a second model at all, when the large one already knows a lot about what it is going to say? So the next step was to attach a small extra head to the large model and train it to look a few tokens ahead. Many models now come with one built in, often called **MTP**, for multi-token prediction. Gemma 4 and DeepSeek-V4 both do.
+
+But those still guess one token after another. The newest idea is to guess a whole block at once, the way an image model starts from noise and cleans up the entire picture together. [DFlash](https://arxiv.org/abs/2602.06036) does this. In a [June 2026 test](https://www.lmsys.org/blog/2026-06-15-next-generation-speculative-decoding-dflash-v2/) by the SGLang team on a coding task, with one request at a time, it ran a 397-billion-weight Qwen model more than 4 times as fast as with no guessing, and 1.5 times as fast as MTP. Those are the makers' own numbers, on a task that suits guessing.
+
+<Check q="The small model guesses four tokens. The large one agrees with the first two. How many tokens did you get from that pass?">
+  Three. The two that were right, plus the large model's own choice for the third, which it worked out while checking. Even
+  if every guess is wrong you still get one, so a pass is never completely lost.
+</Check>
+
+## To go deeper
+
+[The longer chapter](/inference-engineering/speculative-decoding) has a calculator that shows when guessing pays and when it costs you.

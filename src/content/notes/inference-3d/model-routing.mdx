@@ -1,0 +1,65 @@
+---
+title: Does every question need the big model?
+short: Model routing
+description: Someone asks what 2 + 2 is, and a model with a trillion weights wakes up to answer. Sending easy questions somewhere smaller sounds obvious. Knowing which ones are easy is the hard part.
+date: 2026-12-26
+series: inference-3d
+chapter: 12
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+Every trick so far has made one model cheaper to run. Here is a different question. Did you need that model at all?
+
+Look at what people send to a chatbot. "Fix the grammar in this sentence." "What is the capital of Peru?" And then once in a while, "find the bug in these four files". One of those needs a giant. The others would be fine with something a tenth of the size.
+
+So put someone at the door who decides. That is **model routing**.
+
+## Four ways to run the door
+
+<Scene name="route">
+  24 made-up questions. The taller the block, the harder the question. The large model is priced at ten times the small one.
+  The router's guesses are wrong by a random amount, the way real ones are.
+</Scene>
+
+Always using the large model is safe and expensive. Always using the small one is cheap, and it fails where it matters.
+
+A **router** reads the question and guesses how hard it is before anyone tries. Fast, and sometimes fooled. "Is 1,000,003 a prime number?" looks short and simple.
+
+A **cascade** lets the small model try first. If the answer looks shaky, the question goes up. The decision is better, because there is an answer to judge. But the people who get sent up wait twice.
+
+Slide the threshold around. There is no setting where all blocks are green at the lowest price. You are choosing which mistakes you would rather make: paying too much for easy questions, or giving bad answers to hard ones.
+
+## Is it worth it?
+
+It can be. [FrugalGPT](https://arxiv.org/abs/2305.05176) showed cascades matching the best model of its day for up to 98% less money on some tasks. [RouteLLM](https://arxiv.org/abs/2406.18665) more than halved the cost in some tests. GPT-5 [launched with a router](https://openai.com/index/introducing-gpt-5/) between a quick model and a slower one that thinks for longer.
+
+But a large comparison from January 2026 is worth knowing about before you build one. [LLMRouterBench](https://arxiv.org/abs/2601.07206) tested ten routing methods on 400,000 examples with 33 models. Many of them performed about the same. Several, including commercial ones, could not reliably beat a simple baseline.
+
+I would read that as: start with something simple. A few rules, or a small classifier trained on your own traffic. Then measure it against "always use the medium one", because that is the thing you have to beat.
+
+## The cost nobody mentions
+
+Here is a detail that only makes sense now that you know [the KV cache](/inference-3d/kv-cache).
+
+A cache belongs to one model. Say a conversation is 30,000 tokens long and the router decides that *this* message should go to the other model. That model has never seen the conversation. It has to read all 30,000 tokens from the beginning, while the cache you already paid for sits unused.
+
+So switching in the middle of a long chat can cost more than it saves. It is often better to decide once, at the start, or when a new task begins.
+
+There is a second kind of routing where the cache is the whole point. When you have many copies of the *same* model, send each person back to the copy that still holds their conversation. This is **cache-aware routing**, and it changes nothing about the answer. It only saves work.
+
+## A router inside the model
+
+One more use of the word, so that it does not trip you up. In a **mixture of experts** model there is also something called a router. It sits inside a layer and sends each *token* to a few of many small networks. DeepSeek-V4 Pro has 1.6 trillion weights, but only about 49 billion of them work on any one token.
+
+Same idea, that not everything needs everyone. But that one is trained as part of the model, and you never see it.
+
+<Check q="Your router is right 95% of the time. Why might users still hate it?">
+  Because the 5% are not random. They are the hard questions that looked easy, and those are the ones people remember. It is
+  worth counting the two kinds of mistake separately. Sending an easy question up only costs money.
+</Check>
+
+## To go deeper
+
+There is a good [survey of routing and cascades](https://arxiv.org/abs/2603.04445) from 2026. [Know your workload](/inference-engineering/know-your-workload) is about the step before this one, working out what your users really ask.

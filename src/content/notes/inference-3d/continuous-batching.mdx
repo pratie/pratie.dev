@@ -1,0 +1,68 @@
+---
+title: Why should a short answer wait for a long one?
+short: Continuous batching
+description: Reading the weights is the slow part, so let many people share each reading. The trick is what to do when one of them finishes early.
+date: 2026-12-26
+series: inference-3d
+chapter: 9
+prereqs:
+  - note: inference-3d/gpu-memory
+    why: Everyone in a batch needs room for their conversation.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import batching from '../../../data/bench/batching.json';
+import { count } from '../../../lib/calcs';
+
+export const at = (n) => batching.find((b) => b.batch === n);
+
+Think of a bus that drives across town with one passenger. Then drives back and does it again for the next one.
+
+That is a GPU serving one person. For each token it hauls all the weights out of memory, does a small amount of arithmetic with them, and throws them away. Then it hauls the same weights out again.
+
+The trip costs the same with one passenger or forty. So fill the bus. Read the weights once and use them for everybody's next token. This is **batching**, and nothing else in this series gives as much for as little.
+
+## How well does it work?
+
+I ran GPT-2 on my laptop with more and more requests side by side. Alone, one request got {count(at(1).each_tps, 1)} tokens a second. With 16 together, the machine wrote {count(at(16).total_tps)} tokens a second in total, almost five times as much.
+
+There is a price. Each of the 16 got only {count(at(16).each_tps, 1)} a second. The bus is full, but it stops more often. And at 32, the total *fell* to {count(at(32).total_tps)}. My laptop had run out of something else.
+
+That is the basic trade of serving: how fast it feels for one person, against how much the machine does for everyone. It has no right answer, only a right answer for your product.
+
+## The empty seats
+
+Now the real problem. The passengers do not all get off at the same stop. One person asked for a haiku, another for an essay.
+
+<Scene name="batch">
+  Eight made-up requests of different lengths on four seats. The schedule is worked out by a real, very small scheduler.
+</Scene>
+
+With **static batching** the bus leaves with four people and does not stop until all four have arrived. Look at the red. Those are seats that are being driven around empty while people wait in the rain.
+
+With **continuous batching** the question is asked again after *every single token*: has anyone finished? Then give the seat to the next person, now. The bus never goes back to the station.
+
+It sounds obvious once you see it. But deep learning software was built around fixed blocks of work: here are 32 images, tell me when you are done. [Orca](https://www.usenix.org/conference/osdi22/presentation/yu), in 2022, was the paper that asked for the schedule to be made one step at a time, and today every serious engine works that way.
+
+## The person with the suitcase
+
+There is still something that can spoil the ride. A new passenger gets on, and they bring a 50,000-token document.
+
+Remember that [reading a prompt](/inference-3d/encoding-and-decoding#meaning-3-two-phases-of-work) is heavy work for the chip. While it reads that document, everyone else's answer freezes. If you have ever watched a chatbot stop in the middle of a sentence and then carry on, this may have been the reason.
+
+There are two good answers:
+
+- **Cut the suitcase up.** Read the document in pieces, a few hundred tokens for each step, next to everybody else's single token. This is **chunked prefill**, from [Sarathi-Serve](https://arxiv.org/abs/2403.02310).
+- **Send it on another bus.** Use some GPUs only for reading and others only for writing, and hand the finished cache across. This is **disaggregation**, and [DistServe](https://arxiv.org/abs/2401.09670) is a good place to read about it.
+
+Put all this together on current hardware and the numbers get silly. In August 2026 the vLLM team reported [25,000 tokens a second for each GPU](https://vllm.ai/blog/2026-08-06-qwen35-25k-tps) on a large Qwen model, counting both the tokens it read and the ones it wrote.
+
+<Check q="If batching is so good, why not put a thousand people on one GPU?">
+  Two limits. Each person needs room for their conversation, so memory runs out. And the arithmetic is not free, so at some
+  point the chip is truly busy and every extra person makes all the others slower.
+</Check>
+
+## To go deeper
+
+[Latency and throughput](/inference-engineering/latency-and-throughput) is about measuring this trade honestly. [Autoscaling](/inference-engineering/autoscaling) is about what to do when the line gets longer than the bus.

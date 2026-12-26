@@ -1,0 +1,97 @@
+---
+title: Zero to a thousand tokens a second, on one GPU
+short: Putting it together
+description: Take a model that does not even fit. Apply what is in this series, one step at a time, and watch what each step buys. Then use the same way of thinking on your own system.
+date: 2026-12-26
+series: inference-3d
+chapter: 14
+prereqs:
+  - note: inference-3d/the-whole-machine
+    why: The machine we are about to make fast.
+  - note: inference-3d/continuous-batching
+    why: One of the biggest steps.
+  - note: inference-3d/quantization
+    why: The other one.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import { count } from '../../../lib/calcs';
+import { limit } from '../../../lib/scenes/hardware';
+
+export const first = limit(8, 1, 16);
+export const packed = limit(4, 8, 8);
+
+You have one H100. You have Llama 3 70B, exactly as it was published. You have people waiting, each with a chat of about 8,000 tokens.
+
+It does not fit. You are at zero.
+
+Let's go up.
+
+<Scene name="step">
+  The most that the memory of one H100 (80 GB, 3,350 GB/s) allows, worked out from the size of everything that has to be read
+  for each token. Real systems reach a good part of this and never all of it. No arithmetic, network or software is included.
+</Scene>
+
+Same chip. Same model. From nothing to more than a thousand tokens a second.
+
+None of those steps made the hardware faster. Each one found something the machine was carrying around for no good reason, and put it down.
+
+## The only three things that run out
+
+There are dozens of techniques, and new ones every month. I find them easier to remember by asking what each one saves. There are only three things to run out of.
+
+**Room.** Does everything fit? You feel it as "out of memory", or as people waiting in line while the chip looks half asleep. Helped by [smaller weights](/inference-3d/quantization), a [smaller cache](/inference-3d/kv-cache#making-the-shelf-smaller), [paging](/inference-3d/gpu-memory#half-the-shelf-used-to-be-empty), and [moving idle chats away](/inference-3d/gpu-memory#when-it-is-still-not-enough).
+
+**The road.** How fast can bytes get from memory to the chip? You feel it as words appearing slowly. Helped by reading less, with smaller weights or [sparse attention](/inference-3d/attention#reading-less), and by getting more from each trip, with [batching](/inference-3d/continuous-batching) and [speculation](/inference-3d/speculative-decoding).
+
+**Arithmetic.** How much can the chip calculate? You feel it as a long wait before the first word. Helped by [not reading the same prompt twice](/inference-3d/kv-cache#sharing-it), by [cutting long prompts up](/inference-3d/continuous-batching#the-person-with-the-suitcase), and by [asking a smaller model](/inference-3d/model-routing).
+
+When something is slow, find out which of the three you have run out of *first*. A trick that saves the wrong one does nothing at all. If you are out of arithmetic, a faster road does not help.
+
+## They get in each other's way
+
+Look at the last step in the picture again. Filling the card more than doubled the total, and every single person got slower: from {count(packed.one)} tokens a second at best, down to the forties.
+
+That is not a mistake. It is the deal. The steps pull on each other:
+
+- More people means more cache, which leaves less room, which means fewer people.
+- Speculation loves an empty server, and batching wants a full one.
+- Routing to a second model means a second set of weights on the card.
+- Fewer bits give you room and speed, and take a bit of quality that you have to go and check.
+
+So there is no best configuration. There is a best one *for this*, whatever "this" is. A voice assistant needs its first word fast. A coding tool needs fast words after that. A job that reads a million documents overnight does not care about either and wants the lowest price.
+
+## The order I would go in
+
+1. **Decide what "good" means.** One number for the wait before the first word, one for the speed after it, one for the cost.
+2. **Do the division.** What is the [most this chip could do](/inference-3d/every-device#the-one-sum)?
+3. **Measure what you have.** If you are far below the limit, fix that before adding anything clever.
+4. **Try a smaller model.** It is the largest speed-up there is, and the least fashionable.
+5. **Use a proper engine.** vLLM and SGLang give you continuous batching, paging and prefix caching on the first day.
+6. **Put the parts of the prompt that never change first.** It is free.
+7. **Quantize to 8 bits, then try 4.** Test on your own questions each time.
+8. **Then** look at speculation, routing, and splitting the reading from the writing.
+
+Change one thing at a time. Measure. Write it down.
+
+## Why I think this is worth learning
+
+At the beginning of this series, a model had to read a film's worth of data to write one token, and that sounded hopeless. Now you know why it isn't.
+
+I like that nothing here was magic. Somebody noticed the same keys being worked out twice. Somebody saw an empty seat. Somebody remembered how operating systems hand out memory. Each idea fits in a sentence, and together they are the difference between a demo and something a million people can use.
+
+There is a lot of red left in the picture, too. Memory gets faster more slowly than chips do. Phones get hot. Agents hold huge conversations and spend most of their time waiting. Those problems are not solved, and finding the red is a skill you can practise.
+
+So pick the device closest to you. Do the division. Then go and see how close you can get.
+
+<Check q="Your server has a GPU that is 95% busy, words come out quickly, but people wait six seconds for the first one. Which of the three has run out?">
+  Arithmetic. Reading prompts is what it is struggling with. I would look at prefix caching first, then at cutting long
+  prompts into pieces. 4-bit weights would do much less here than you might hope.
+</Check>
+
+## Where to go next
+
+- To **practise**, there are [short lessons with experiments](/) on the front page.
+- To **go deeper**, the [Inference Engineering](/inference-engineering) series covers each of these with measurements and calculators, and goes on to scaling and running a real service.
+- To **build it yourself**, start with [a GPT from scratch](/notes/gpt-from-scratch) and add a KV cache..

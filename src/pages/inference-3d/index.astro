@@ -1,0 +1,101 @@
+---
+import Base from '../../layouts/Base.astro';
+import Rail from '../../components/Rail.astro';
+import Scene from '../../components/figures/Scene.astro';
+import { SERIES } from '../../data/series';
+import { allNotes, inSeries, noteUrl, readingTime } from '../../lib/notes';
+
+const series = SERIES['inference-3d'];
+const chapters = inSeries(await allNotes(), 'inference-3d');
+const minutes = chapters.reduce((sum, note) => sum + readingTime(note.body), 0);
+const parts = [
+  { title: 'How it thinks', from: 1, to: 6 },
+  { title: 'How to make it fast', from: 7, to: 12 },
+  { title: 'On real machines', from: 13, to: chapters.length },
+];
+---
+
+<Base title={series.title} description={series.blurb}>
+  <Rail slot="rail" />
+  <section class="hello col">
+    <h1>{series.title}</h1>
+    <p class="lede">{series.blurb}</p>
+  </section>
+
+  <section class="home-section prose">
+    <p>
+      To write one word, a language model reads almost all of itself out of memory. That can be the size of a film. Then it does
+      it again for the next word. And still the answer appears faster than you can read it.
+    </p>
+    <p>
+      I wanted to be able to <em>see</em> why that works. So every chapter here starts with a question and has something to turn, step
+      through or break. About {Math.round(minutes / chapters.length)} minutes each, {Math.round(minutes / 5) * 5} in all.
+    </p>
+    <p>
+      Read them in order the first time. When you want measurements and more detail, each chapter points to the longer
+      <a href="/inference-engineering">Inference Engineering</a> series.
+    </p>
+  </section>
+
+  <section class="home-section prose">
+    <Scene name="tray">
+      A taste, from <a href="/inference-3d/gpu-memory">the chapter on GPU memory</a>. Every cube is one gigabyte of an H100. Add
+      people until something falls off.
+    </Scene>
+  </section>
+
+  {
+    parts.map((part) => (
+      <section class="home-section" aria-labelledby={`part-${part.from}`}>
+        <h2 class="side" id={`part-${part.from}`}>
+          {part.title}
+        </h2>
+        <ol class="chapters">
+          {chapters.slice(part.from - 1, part.to).map((note) => (
+            <li>
+              <span class="num">{note.data.chapter}</span>
+              <div>
+                <a href={noteUrl(note.id)}>{note.data.title}</a>
+                <p>{note.data.description}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))
+  }
+</Base>
+
+<style>
+  .chapters {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .chapters li {
+    display: grid;
+    grid-template-columns: 2rem 1fr;
+    gap: 0 0.5rem;
+  }
+
+  .num {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.9;
+    color: var(--ink-2);
+  }
+
+  .chapters a {
+    font-weight: 700;
+  }
+
+  .chapters p {
+    margin: 0.25rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+</style>

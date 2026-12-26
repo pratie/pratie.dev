@@ -23,7 +23,7 @@ const {
 const pageTitle = title ? `${title} · pratie` : 'pratie';
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
 const canonical = new URL(path, Astro.site);
-const inNotes = path.startsWith('/notes') || path.startsWith('/inference-engineering');
+const inNotes = path.startsWith('/notes') || path.startsWith('/inference-');
 ---
 
 <!doctype html>

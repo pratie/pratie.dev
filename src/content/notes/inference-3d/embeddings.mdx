@@ -1,0 +1,73 @@
+---
+title: How does a number come to mean something?
+short: Embeddings
+description: A token id is only a row number. The row it points to is a long list of numbers, and in that list lives everything the model believes about the word before reading the rest.
+date: 2026-12-26
+series: inference-3d
+chapter: 3
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+After tokenization, " sky" is the number 6,766. And " blue" is 4,171.
+
+But those numbers mean nothing. 6,766 is not "more" than 4,171. The sky is not 2,595 bigger than blue. They are like coat-check tickets. Useful only because they tell you which hook to go to.
+
+So what is hanging on the hook?
+
+## A very tall cabinet
+
+The first thing in the model is a cabinet with one drawer for every token on the list. The id tells you which drawer to open.
+
+<Scene name="lookup">
+  GPT-2's cabinet: 50,257 rows of 768 numbers. The row number is real. The bars at the end are made up, to show the shape.
+</Scene>
+
+Inside is a list of numbers. A list of numbers like this is called a **vector**, and this one is the token's **embedding**. In GPT-2 it has 768 numbers. Larger models use several thousand.
+
+Opening a drawer involves no thinking at all. It is a lookup. It is probably the cheapest thing a language model does.
+
+## Why so many numbers?
+
+Think about describing a word by scoring it. How alive is it? How big? How formal? Is it a place? With enough scores, words with similar meanings would end up with similar lists.
+
+That is roughly what the numbers do, except nobody chose the questions. The rows start out random. During training the model keeps guessing the next word, and each time it is wrong, the numbers are nudged a little. "Monday" and "Tuesday" turn up in the same kind of sentences, so they get nudged in the same directions, again and again. In the end they sit close together.
+
+You can go and look. These are real words from GPT-2, placed by their real embeddings.
+
+<Scene name="space">
+  Real GPT-2 embeddings, squeezed from 768 numbers to 3 so they can be drawn (with t-SNE, which keeps neighbours together).
+  Trust which words are near each other. Do not read anything into how far apart two groups are. The scores come from the
+  full 768 numbers.
+</Scene>
+
+Days ended up with days. Cities with cities. Nobody told the model what a city is.
+
+How do you measure "close"? Treat each list as an arrow, and look at the angle between two arrows. If they point the same way the score is 1. If they have nothing to do with each other it is near 0. This is **cosine similarity**, and it is also how most search over documents works.
+
+## What an embedding does not know
+
+Two things are missing, and the rest of the model exists to add them.
+
+**The sentence.** The word "bank" has one drawer, whether you mean money or a river. The row has to cover both. Only when the word reads its neighbours does it become one or the other. That reading is [attention](/inference-3d/attention), and it comes next.
+
+**The order.** "Dog bites man" and "man bites dog" open the same three drawers. The model needs to be told who came first. Most current models do it by turning the arrows a little, by an angle that depends on the position in the text. This is [rotary position embedding](https://arxiv.org/abs/2104.09864), or RoPE. You can turn the arrows yourself [in the playground](/notes/basics-playground).
+
+## One word, two jobs
+
+People say "embedding" for two different things, and it helps to keep them apart.
+
+- The **embedding table** is this cabinet, inside every language model.
+- An **embedding model** is a whole separate model that reads a complete sentence or page and gives you one vector for all of it. That is what you use for search.
+
+Same idea, that meaning can be a direction. Different place in your system.
+
+<Check q="GPT-2 has about 124 million weights. Roughly how much of the model is just the cabinet?">
+  50,257 rows times 768 numbers is about 38.6 million, so close to a third. In a model with hundreds of billions of
+  weights it is a sliver, because the layers grow much faster than the list of tokens.
+</Check>
+
+## To go deeper
+
+The idea that words used alike end up with similar vectors became popular with [word2vec](https://arxiv.org/abs/1310.4546) in 2013. The site's [note on how LLMs work](/notes/how-llms-work) shows what happens to the vector after it leaves the cabinet.

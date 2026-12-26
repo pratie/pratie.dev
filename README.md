@@ -8,6 +8,8 @@ Personal inference lab and notes on how language models work.
 - `scripts/lab-test.mjs` checks calculations and two-way links after the build.
 
 - `src/content/notes/` holds the notes (MDX). A folder inside it is a series of chapters.
+- `src/lib/solid.ts` draws the 3D pictures as plain SVG. `src/lib/scenes/` says what is in each one.
+- `scripts/test.mjs` runs all the checks side by side after the build. `scripts/scene-sheet.mjs` renders the 3D scenes to PNG.
 - `src/components/figures/` holds the interactive figures, `src/lib/` their logic.
 - `scripts/gpt2_figures.py` writes the real GPT-2 numbers the basics note uses.
 - `scripts/gpt_numpy.py` is a GPT forward pass in NumPy, checked against GPT-2.

@@ -1,0 +1,73 @@
+---
+title: Attention Is All You Need, in pictures
+short: The 2017 paper
+description: Eight researchers wanted better translation and ended up with the design behind nearly every language model. What problem were they solving, and which parts of their machine are still in use?
+date: 2026-12-26
+series: inference-3d
+chapter: 5
+prereqs:
+  - note: inference-3d/attention
+    why: Queries, keys and values. This chapter is about the machine built around them.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+In 2017 eight people, most of them at Google, published a paper about translating English into German and French. They called it [Attention Is All You Need](https://arxiv.org/abs/1706.03762).
+
+Attention already existed. People were using it as an add-on. So what did this paper do that was new? It took an existing design and asked what would happen if you kept the add-on and threw away the main part.
+
+## The main part
+
+The usual way to read a sentence was a **recurrent network**. It reads one word at a time and carries a single notebook of fixed size. After each word it rewrites the notebook and passes it on.
+
+<Scene name="relay">
+  An illustration. How fast old words fade here is made up. Real recurrent networks could learn to hold on to some things,
+  but the notebook never gets bigger.
+</Scene>
+
+That causes two problems, and they are different problems.
+
+**It forgets.** Everything has to fit in the same small notebook, so old words get squeezed out by new ones.
+
+**It cannot hurry.** Word 8 has to wait for word 7, which waits for word 6. A GPU can do thousands of things at once, and this design hands it one thing at a time.
+
+The second problem is the one that changed history. With attention, no word waits for another, so a whole sentence can be read in a single go. The paper's big model trained in three and a half days on eight GPUs, and it beat the best published results for English to German. Once training could use the whole GPU, people could make the model bigger. Then bigger again.
+
+## The machine
+
+Its name is the **transformer**. It has two towers.
+
+<Scene name="towers">
+  The design from the paper, simplified. Each floor in the picture stands for one layer; the original had six in each tower.
+  The Spanish sentence is my own example.
+</Scene>
+
+Each floor does two kinds of work. In attention, the words read each other. Then comes a **feed-forward network**, where each word is processed on its own. It is a good way to remember what a layer is: first they talk, then each one thinks.
+
+So attention is *not* all you need. The feed-forward parts hold most of the weights. What the title means is that you do not need the notebook.
+
+## What is still there
+
+Open up a model from this year and you will recognise a lot of it.
+
+**Kept:** queries, keys and values. Several heads. Attention followed by feed-forward, in a tall stack. The shortcut around each part, which adds the result to the vector instead of replacing it.
+
+**Changed:** the left tower is gone from nearly all chat models, and [the next chapter](/inference-3d/encoding-and-decoding) is about why. Positions are marked by [turning vectors](/inference-3d/embeddings#what-an-embedding-does-not-know) instead of adding waves to them. Heads [share or compress](/inference-3d/attention#the-bill) their keys and values. In the largest models each feed-forward part has become a crowd of specialists, called a **mixture of experts**, where each token visits only a few.
+
+## The part it did not fix
+
+Look at the towers once more, at the last two steps. The left tower reads all of the English in one pass. The right tower still writes one word, then another, then another.
+
+The paper made *reading* parallel. *Writing* stayed as it was, one token at a time, because each word depends on the one before.
+
+That leftover is where the rest of this series lives. A GPU that loves doing ten thousand things at once is asked to produce one word and wait. The cache, batching and speculation are all ways of giving it more to do.
+
+<Check q="The paper removed the need for words to wait for each other. So why does a chatbot still type its answer out piece by piece?">
+  Reading is parallel because all the words already exist. When writing, the next word depends on the one just chosen, and
+  that word does not exist until the pass is finished. The streaming you see is not an effect. It is the model working.
+</Check>
+
+## To go deeper
+
+The [paper](https://arxiv.org/abs/1706.03762) is fifteen pages, and after this chapter its first figure should look familiar. [Build a GPT from scratch](/notes/gpt-from-scratch) turns the right tower into code.

@@ -1,0 +1,93 @@
+---
+title: From a hobby board to a wafer
+short: Every device
+description: A Raspberry Pi, a phone, a laptop, a gaming card, a data centre chip and a processor the size of a dinner plate can all run a language model. One small sum tells you how fast each can go.
+date: 2026-12-26
+series: inference-3d
+chapter: 13
+prereqs:
+  - note: inference-3d/encoding-and-decoding
+    why: Reading a prompt and writing an answer need different things from a chip.
+  - note: inference-3d/quantization
+    why: Small devices depend on it.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+I want to know how fast a language model will run on some machine. A phone, maybe, or a computer the size of a credit card. I do not have the machine. Can I still work it out?
+
+Yes, and it takes one division.
+
+## The one sum
+
+To write a token, the chip reads the model's weights out of memory once. So:
+
+**tokens a second, at most = how fast the memory is ÷ how big the model is**
+
+Take an 8-billion-weight model at 4 bits. That is 4 GB. A laptop that reads 153 GB a second can do it at most 38 times a second. So, no more than 38 tokens a second. Ever, whatever the software. The only ways out are to [read less](/inference-3d/quantization), or to [get more tokens from each reading](/inference-3d/speculative-decoding).
+
+Notice what is missing from the sum: how many calculations the chip can do. For one person's answer, that is hardly ever the limit.
+
+Now use it on everything. Press Next to zoom out. The tallest tower in each picture becomes the smallest in the one after it.
+
+<Scene name="devices">
+  Memory speeds published by the makers, with three exceptions. The phone is the middle of the usual 50 to 90 GB/s range, the
+  Raspberry Pi is worked out from its memory chips, and the Cerebras figure is as reported by IEEE Spectrum. Weights only: a
+  real chat also needs room for its cache.
+</Scene>
+
+From the hobby board to the wafer is a factor of more than a million. The same sum works for all of them.
+
+Move the size slider and a second rule appears. Speed is nothing if the model does not **fit**. The gaming card is three times as fast as the M5 Max and has a quarter of the room. A Groq chip is astonishingly quick and holds half a gigabyte, so you need hundreds of them side by side for one large model. Every device is a different answer to the same question. Would you rather have room, or speed?
+
+## A loophole
+
+There is a kind of model that bends the rule. In a [mixture of experts](/inference-3d/model-routing#a-router-inside-the-model), each token visits only a small part of the weights. All of them need room, but only a few need to be *read*.
+
+So such a model wants a lot of memory, and does not mind that it is slow. That is exactly what a laptop or a desktop box with 128 GB has. It is a big reason why these machines became interesting for running models at home.
+
+## Reading and writing are different sports
+
+The sum above is about writing. Reading your prompt is limited by [calculation instead](/inference-3d/encoding-and-decoding#meaning-3-two-phases-of-work). And here the ranking changes.
+
+<Scene name="edge">
+  The speeds were measured by Google for Gemma 4 E2B, a small model made for phones, with 1,024 tokens in and 256 out. I
+  assume they stay the same at other lengths, which is only roughly true. Blue is reading and yellow is writing.
+</Scene>
+
+Try a long prompt with a short answer, then the reverse. With the starting numbers, the MacBook finishes before the RTX 4090. The 4090 is the stronger chip, and it reads faster. But for this small model the MacBook *writes* faster, and most of the time goes on writing. Set 8,000 to read and 10 to write, and the 4090 wins.
+
+So "which device is faster?" is not a complete question. Faster at what?
+
+## What is special about a phone
+
+A phone has three things that can run a model: the main processor (CPU), the graphics chip (GPU), and a part made for AI, the **NPU**. The NPU does a huge amount of simple arithmetic for very little power. So it must be the best choice?
+
+For reading, yes. A [2026 study of phones](https://arxiv.org/abs/2607.05475) found the NPU well ahead at reading prompts. But for writing, the plain CPU was usually the fastest. All three share the same memory, and in writing, memory is what you wait for. A stronger engine does not help when the road is the problem.
+
+Then there is **heat**. A data centre has fans the size of a door. A phone has your hand. [Another test](https://arxiv.org/abs/2603.23640) saw an iPhone 16 Pro lose almost half its speed after two rounds of work, only because it got warm. The number in the advert is for the first minute.
+
+And there is the battery, and the fact that your photos and messages need that memory too.
+
+With all that against it, why bother? Because nothing leaves the phone. Because it works on a plane. Because there is no bill for each token. And because a small model that is always there can be more useful than a brilliant one that needs a signal.
+
+## If you want to try it
+
+You do not need a data centre to start with any of this.
+
+- On almost anything, including a Raspberry Pi: [llama.cpp](https://github.com/ggml-org/llama.cpp).
+- On a Mac: [MLX](https://github.com/ml-explore/mlx-lm), made by Apple.
+- On a phone: [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) from Google.
+- On a proper GPU with many users: [vLLM](https://github.com/vllm-project/vllm) or [SGLang](https://github.com/sgl-project/sglang).
+
+Before you run it, do the division and write the answer down. Then measure. If you get 70 or 80% of your number, everything is working. If you get 20%, something is wrong, and finding out what is the best lesson in this whole subject.
+
+<Check q="Your laptop reads 100 GB a second. You want at least 20 tokens a second. How big can the model be?">
+  100 divided by 20 is 5, so 5 GB at the very most. At 4 bits that is about 10 billion weights. Real speed is lower than the
+  limit, so I would aim for 7 or 8 billion.
+</Check>
+
+## To go deeper
+
+[GPUs](/inference-engineering/gpus) opens up the chip, and has a section on [running models on your own machine](/inference-engineering/gpus#running-it-on-your-own-machine).

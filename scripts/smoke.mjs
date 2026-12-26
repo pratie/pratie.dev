@@ -164,8 +164,12 @@ async function exercise(page, n) {
   return { figures: figures.length, errors: [...new Set(errors)] };
 }
 
+// `--part=2/3` runs the figures on every third page, so three copies can share the work.
+// The links and chapter numbers above are quick, and every part checks all of them.
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number);
+const mine = pages.filter((_, i) => i % parts === part - 1);
 let n = 0;
-for (const page of pages) {
+for (const page of mine) {
   const { figures, errors } = await exercise(page, n++);
   console.log(`${errors.length ? 'FAIL' : 'ok  '} ${page.route}  (${figures} figures)`);
   for (const error of errors) problems.push(`${page.route}: ${error.split('\n').slice(0, 3).join(' | ')}`);
@@ -176,4 +180,4 @@ if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => `  - ${p}`).join('\n'));
   process.exit(1);
 }
-console.log(`\n${pages.length} pages, all links resolve, ${numbered} chapter numbers point at the right chapter, every figure ran.`);
+console.log(`\n${pages.length} pages, all links resolve, ${numbered} chapter numbers point at the right chapter, every figure ran on ${mine.length} of them.`);

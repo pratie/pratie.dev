@@ -1,0 +1,76 @@
+---
+title: How few bits can a number survive on?
+short: Quantization
+description: Every weight is a number, and nobody said it has to be a precise one. Round them, and the model gets smaller and faster at the same time. Until, quite suddenly, it stops making sense.
+date: 2026-12-26
+series: inference-3d
+chapter: 11
+prereqs:
+  - note: inference-3d/gpu-memory
+    why: What it means for a model to fit, and why bytes are speed.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import quant from '../../../data/bench/quant.json';
+
+export const row = (bits) => quant.rows.find((r) => r.bits === bits);
+
+If I ask how far away the station is, you say "about ten minutes". Not 9.8374. The extra digits would be true and useless.
+
+A model has billions of weights, and each is normally stored with 16 bits. Does it need them all? If you rounded every weight a little, would anyone notice?
+
+This is worth asking for a reason that surprises people. Rounding is not mainly about saving disk space. It makes the model **faster**. The slow part of writing a token is [moving the weights out of memory](/inference-3d/the-whole-machine#the-one-thing-to-notice). Half the bits is half the moving.
+
+## Try it on real weights
+
+These are 96 real weights from the middle of GPT-2. Turn the bits down and watch.
+
+<Scene name="round">
+  Real weights from layer 5 of GPT-2. The height is the size of the weight; blue is positive and red is negative. The rounding
+  is done live, with the simplest method there is.
+</Scene>
+
+At 8 bits you can hardly see a change. At 4 bits the bars start to look like stairs. At 2 bits most of them are gone.
+
+This is **quantization**. Pick a small set of allowed values, and move every weight to the nearest one. The gap between two neighbouring values is set by the **scale**.
+
+Now switch the ruler from "one for all" to "one for each row". The average miss gets smaller, with the same number of bits. Why? With one ruler, a single very large weight stretches the scale for everybody, and all the small ones get flattened. Give each small group its own ruler, and a troublemaker can only hurt its neighbours. Most of the clever work in this field is some version of that idea.
+
+## Does the model still work?
+
+I rounded GPT-2's weights this way, with one ruler for each column, and measured how surprised it was by a piece of ordinary text. That measure is called **loss**, and lower is better. The original scored {quant.full.loss}. At 8 bits, {row(8).column.loss}. No real difference. At 4 bits, {row(4).column.loss}, which is noticeably worse. At 3 bits, {row(3).column.loss}, and the model was lost.
+
+So it does not get worse in a straight line. It is fine, and fine, and then it falls off a cliff.
+
+Where the cliff is depends on the model and the method. GPT-2 is small and my method was crude. Large models have more to spare, and careful methods such as [AWQ](https://arxiv.org/abs/2306.00978) protect the few weights that matter most. That is how many people run good models at 4 bits every day.
+
+## What are the bits for?
+
+If you only have 4 bits, how should you spend them?
+
+<Scene name="formats">
+  Each rod is one weight, and its length is the number of bits. BF16, FP8 and INT4 are common formats; NVFP4 is NVIDIA's.
+</Scene>
+
+- Bits for **digits** let you tell 5 from 6.
+- Bits for **size** let you tell 5 from 5,000. (The proper names are mantissa and exponent.)
+
+Whole-number formats like INT4 spend everything on digits, so their allowed values are evenly spaced, like marks on a ruler. Formats with some bits for size have many values near zero and few far away. Weights look like that too, mostly small with a few large ones, so it is a good match. [NVFP4](https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/) does this in 4 bits, with a shared ruler for every 16 weights.
+
+## What changed recently
+
+For years, quantization was something you did to a model after it was finished. Now more of them are *born* small. OpenAI's gpt-oss models were trained with most of their weights in a 4-bit format. DeepSeek-V4 is published with its largest part in 4 bits and most of the rest in 8. If a model knows during training that it will be rounded, it learns weights that survive rounding.
+
+The other change is what gets rounded. It started with the weights. Then came [the cache](/inference-3d/kv-cache#making-the-shelf-smaller), where 8 bits is a safe choice and 3 is asking for trouble.
+
+One warning. An average score can hide damage. A rounded model may do fine on easy questions and lose exactly the hard ones you care about, such as long reasoning or a rare language. Test it on *your* work before you switch.
+
+<Check q="You go from 16 bits to 4. The model is four times smaller. Is it four times faster?">
+  Close to it, but only when one person is writing and memory is the limit. Reading a long prompt is limited by arithmetic
+  instead, so it gains much less. And the cache is still 16-bit unless you shrink that too.
+</Check>
+
+## To go deeper
+
+[The longer chapter](/inference-engineering/quantization) has the full measurements and explains which parts of a model to leave alone.

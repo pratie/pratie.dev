@@ -11,7 +11,8 @@ Read these before changing anything:
 ## Commands
 
 - `npm run dev` (or `npx astro dev --background`), `npm run build`, `npm run preview`
-- `npm test` (the same as `npm run build && node scripts/smoke.mjs`) checks every internal link and
+- `npm test` builds the site, then `scripts/test.mjs` runs every check side by side: `lab-test.mjs`,
+  `scene-test.mjs`, and `smoke.mjs` in three parts. The smoke test checks every internal link and
   anchor, checks that a link saying "chapter 7" points at the seventh chapter, then runs every
   figure's script in jsdom and operates its controls. Run it before every push.
 - The owner checks the site in a browser themselves. Do not drive a browser to test it.
@@ -19,6 +20,8 @@ Read these before changing anything:
   `uv venv --python 3.11 && uv pip install "torch==2.2.2" "transformers==4.44.2" "numpy<2" scikit-learn`
   (those pins are what runs on this Intel Mac). Then:
   - `python scripts/gpt2_figures.py` writes `src/data/gpt2/*.json` (the basics note)
+  - `uv run --with numpy --with scikit-learn scripts/gpt2_3d.py` writes `space3d.json` and `weights.json` for the
+    3D scenes. It reads only the rows it needs of GPT-2 over the network, so it takes seconds and needs no torch.
   - `python scripts/gpt_numpy.py` checks the NumPy GPT against GPT-2 (the from-scratch note)
   - `python scripts/inference_bench.py [part ...]` writes `src/data/bench/*.json` (the inference series).
     Timings are noisy when the laptop is busy. Run it with other programs closed. The parts `compute`
@@ -31,6 +34,8 @@ Read these before changing anything:
 - `src/content/notes/<series>/*.mdx`: chapters of a series, published at `/<series>/<file>`.
   A series also needs an entry in `src/data/series.ts` and a route folder under `src/pages/`
   (copy `src/pages/inference-engineering/`).
+- `inference-3d` is the beginner series: short chapters, one idea each, built around 3D scenes. The
+  `inference-engineering` series is the long version with measurements. Each 3D chapter links to it.
 - `src/components/NotePage.astro` renders any note. `Rail.astro` is the left rail on wide screens:
   every note on the site, with the current note's `##` sections nested under it.
 - `src/components/figures/`: figures. `src/lib/`: their logic, kept pure so it can be tested.
@@ -92,6 +97,17 @@ notes read as one system.
 - A stack of layers is `LayersFig.astro`. A left-to-right flow is `Pipeline.astro`.
 - Text exactly as a model receives it is `TemplateFig.astro`: mono type, line breaks shown, and
   whatever the software added marked in yellow.
+- A 3D picture is `<Scene name="kv">caption</Scene>`. The scene is a pure function in `src/lib/scenes/`
+  that takes the step and the controls and returns boxes, balls, lines and labels, plus the sentence and
+  the numbers shown under it. `src/lib/solid.ts` projects, sorts and draws them as SVG, on the server and in
+  the browser. A new scene needs an export in one of the scene files and nothing else.
+  - Colours are materials, the same in every scene: paper is a token or an empty place, `weight` is the
+    model's own numbers, `pen` is at work now, `mark` is kept or attended to, `warn` is waste or a mistake,
+    `hl1` to `hl4` only tell groups apart, `ghost` is an empty place.
+  - Give a solid the same `id` in two steps and it glides between them. Use `from` for where a new one starts.
+  - Look at it with `node scripts/scene-sheet.mjs <folder> [scene ...] [--dark] [--phone] [--all-steps]`, which
+    writes PNGs without a browser. `scene-test.mjs` fails on a label that is cut off or covers another at 340px.
+- `<Check q="...">answer</Check>` is a question with a folded answer. One near the end of each 3D chapter.
 - `src/content/notes/basics-playground.mdx` gathers one toy for each basic idea (tokens, embeddings,
   matrix multiplication, attention, position, sampling, prefill and decode, the KV cache). It reuses
   figures from the other notes and adds `MatmulFig`, `RopeFig` and `PhasesFig`. A new basic idea gets

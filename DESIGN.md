@@ -384,6 +384,9 @@ A vector or matrix is a row or grid of cells: Mono, centred, 4px corners, hairli
 ### Pipeline
 A strip of stages joined by small drawn arrows, set directly in the prose rather than in a panel. Each stage is a field-coloured box with a rule border and 6px corners, Mono 0.8125rem, with an optional 0.75rem second-ink sub-line; a stage may link to the section that explains it. It wraps on narrow screens.
 
+### 3D scenes
+`Scene.astro` over `src/lib/solid.ts`. Drawn as flat-shaded blocks standing on a sheet of dot-grid paper, in parallel projection, so nothing shrinks with distance and sizes can be compared. Three tones for each colour (top lightest, side darkest), hairline edges, one soft shadow on the paper, no glow, no gradients, no perspective. Words are painted onto the faces of the blocks where they fit and set beside them where they do not. Colours are the `--s-*` materials in `global.css` and mean the same thing in every scene. The reader steps through with Back and Next, turns it by dragging or with the slider, and every state is a sentence as well as a picture. Movement lasts 650ms, eases out, and is skipped with reduced motion.
+
 ### Prose furniture
 - **Mark:** highlighter wash behind the words, 3px corners, wraps cleanly across lines.
 - **Inline code:** Mono 0.92em on the field colour, 4px corners.

@@ -25,6 +25,20 @@
   --hl-3: #d5e3fb;
   --hl-4: #ffe0bd;
 
+  /* what 3D solids are made of; faces are mixed from these, lighter on top and darker at the side */
+  --s-paper: #f6f2e6;
+  --s-weight: #57534a;
+  --s-pen: #3450dc;
+  --s-mark: #ffd93d;
+  --s-warn: #d2502a;
+  --s-hl1: #a9d694;
+  --s-hl2: #f3a9bf;
+  --s-hl3: #9dbcf0;
+  --s-hl4: #f5b878;
+  --s-light: #ffffff;
+  --s-dark: #1f1e1b;
+  --s-edge: #1f1e1b;
+
   --font-text: 'iA Writer Quattro', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font-mono: 'iA Writer Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
@@ -69,6 +83,19 @@
   --hl-2: #4a2733;
   --hl-3: #263553;
   --hl-4: #4a3319;
+
+  --s-paper: #4a4740;
+  --s-weight: #8d8778;
+  --s-pen: #6f86ff;
+  --s-mark: #e0bb2a;
+  --s-warn: #e2673f;
+  --s-hl1: #6fa65c;
+  --s-hl2: #c46f8a;
+  --s-hl3: #6288cf;
+  --s-hl4: #c98944;
+  --s-light: #fff6e0;
+  --s-dark: #0c0b0a;
+  --s-edge: #0c0b0a;
 
   --astro-code-token-constant: #e6b673;
   --astro-code-token-string: #a5d6a0;
@@ -1044,6 +1071,209 @@ mark {
     transparent 0 4px,
     color-mix(in oklab, var(--ink) 10%, transparent) 4px 5px
   );
+}
+
+/* ---------- solids: 3D scenes drawn as SVG by src/lib/solid.ts ---------- */
+
+.solid path,
+.solid circle {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.solid .f-top,
+.solid .f-front,
+.solid .f-side,
+.solid .ball {
+  stroke: color-mix(in oklab, var(--s) 55%, var(--s-edge));
+  stroke-width: 0.75;
+}
+
+.solid .f-top {
+  fill: color-mix(in oklab, var(--s) 72%, var(--s-light));
+}
+
+.solid .f-front {
+  fill: var(--s);
+}
+
+.solid .lit {
+  fill: color-mix(in oklab, var(--s) 72%, var(--s-light));
+}
+
+.solid .ball,
+.solid .f-side {
+  fill: color-mix(in oklab, var(--s) 82%, var(--s-dark));
+}
+
+.solid .t-paper {
+  --s: var(--s-paper);
+}
+
+.solid .t-weight {
+  --s: var(--s-weight);
+}
+
+.solid .t-pen {
+  --s: var(--s-pen);
+}
+
+.solid .t-mark {
+  --s: var(--s-mark);
+}
+
+.solid .t-warn {
+  --s: var(--s-warn);
+}
+
+.solid .t-hl1 {
+  --s: var(--s-hl1);
+}
+
+.solid .t-hl2 {
+  --s: var(--s-hl2);
+}
+
+.solid .t-hl3 {
+  --s: var(--s-hl3);
+}
+
+.solid .t-hl4 {
+  --s: var(--s-hl4);
+}
+
+/* an empty place: only its edges */
+.solid .f-top.t-ghost,
+.solid .f-front.t-ghost,
+.solid .f-side.t-ghost {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-dasharray: 3 3;
+  stroke-opacity: 0.55;
+}
+
+.solid text {
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+.solid .on {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.solid .on.t-weight {
+  fill: var(--paper);
+}
+
+.solid .on.t-pen,
+.solid .on.t-warn {
+  fill: #ffffff;
+}
+
+.solid .on:is(.t-mark, .t-hl1, .t-hl2, .t-hl3, .t-hl4) {
+  fill: var(--on-mark);
+}
+
+.solid .label {
+  font-size: 13px;
+  fill: var(--ink);
+  stroke: var(--field);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.solid .label.bold {
+  font-weight: 700;
+}
+
+.solid .label.l-soft {
+  fill: var(--ink-2);
+}
+
+.solid .label.l-pen {
+  fill: var(--pen);
+}
+
+.solid .label.l-warn {
+  fill: var(--warn);
+}
+
+.solid path:is(.l-ink, .l-soft, .l-pen, .l-mark, .l-warn) {
+  fill: none;
+}
+
+.solid path.l-ink {
+  stroke: var(--ink);
+}
+
+.solid path.l-soft {
+  stroke: var(--ink-2);
+}
+
+.solid path.l-pen {
+  stroke: var(--s-pen);
+}
+
+.solid path.l-mark {
+  stroke: var(--s-mark);
+}
+
+.solid path.l-warn {
+  stroke: var(--s-warn);
+}
+
+.solid .dash {
+  stroke-dasharray: 4 5;
+}
+
+.solid .head-ink {
+  fill: var(--ink);
+}
+
+.solid .head-soft {
+  fill: var(--ink-2);
+}
+
+.solid .head-pen {
+  fill: var(--s-pen);
+}
+
+.solid .head-mark {
+  fill: var(--s-mark);
+}
+
+.solid .head-warn {
+  fill: var(--s-warn);
+}
+
+.solid .ring {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 2.5;
+}
+
+.solid .page-sheet {
+  fill: var(--paper);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.solid .dots {
+  fill: none;
+  stroke: var(--dot);
+  stroke-width: 1.8;
+}
+
+.solid .shadow {
+  fill: var(--ink);
+  fill-opacity: 0.1;
+  fill-rule: nonzero;
+}
+
+.solid [data-href] {
+  cursor: pointer;
 }
 
 .visually-hidden {

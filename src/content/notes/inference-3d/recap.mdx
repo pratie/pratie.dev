@@ -1,0 +1,95 @@
+---
+title: Press enter one more time
+short: The recap
+description: The same button as in chapter 1, and this time you know everything that happens behind it. The whole series in ten sentences, and nine questions to find out what stuck.
+date: 2026-12-26
+series: inference-3d
+chapter: 18
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+In [chapter 1](/inference-3d/the-whole-machine) you pressed enter and followed three words through a model. It was one person, one question and one machine.
+
+A real server is busier than that. Let's press it again.
+
+<Scene name="server">
+  A sketch that puts the whole series into one picture. The sizes are made up. Each step names the idea it comes from.
+</Scene>
+
+If you could have told that story yourself before pressing Next, you are done here. Go and build something. If not, that is what the rest of this page is for.
+
+## The series in ten sentences
+
+1. Text is cut into [tokens](/inference-3d/tokenization), and each token becomes a [vector](/inference-3d/embeddings).
+2. [Attention](/inference-3d/attention) moves information between words.
+3. [Feed-forward](/inference-3d/feed-forward) works on each word alone and adds what the model knows.
+4. [Training](/inference-3d/training-and-inference) changes the weights. Answering you never does.
+5. Reading a prompt happens all at once, and writing happens [one token at a time](/inference-3d/encoding-and-decoding#meaning-3-two-phases-of-work).
+6. For every token written, the weights are read from memory, so speed is at most [memory speed divided by model size](/inference-3d/every-device#the-one-sum).
+7. The [KV cache](/inference-3d/kv-cache) saves attention's notes so nothing is worked out twice, and it is what [fills the GPU](/inference-3d/gpu-memory).
+8. [Quantization](/inference-3d/quantization) makes each reading smaller, and [cheaper attention](/inference-3d/cheaper-attention) does the same for the notes.
+9. [Batching](/inference-3d/continuous-batching) shares one reading between many people, and [speculation](/inference-3d/speculative-decoding) gets several tokens out of it.
+10. You run out of room, of memory speed or of arithmetic, and the first question is always [which one](/inference-3d/inference-optimization#the-only-three-things-that-run-out).
+
+## Nine questions
+
+Answer each one out loud, or on paper, before you open it. They jump around on purpose. That makes it harder, and it is also why it works.
+
+<Check q="Why does the first word of an answer often take longer than each word after it?">
+  Before the first word the whole prompt has to be read, which is a lot of arithmetic. After that, each word is one trip
+  through the weights.
+</Check>
+
+<Check q="A model knows that Paris is in France, and it also knows that you said your dog is called Bruno. Where does each of those come from?">
+  The first was learned in training and sits in the weights, mostly in the feed-forward parts. The second is only in the
+  conversation, and attention goes back and fetches it.
+</Check>
+
+<Check q="A chip reads 200 GB a second. The model is 10 GB. What is the most it can write for one person?">
+  20 tokens a second. If you measure 15 you are doing well. If you measure 3, something is wrong.
+</Check>
+
+<Check q="The model fits on the card with room to spare, and it still runs out of memory when users arrive. Why?">
+  The KV cache. Every conversation keeps keys and values for each of its tokens, and that pile grows with the number of
+  people and the length of their chats.
+</Check>
+
+<Check q="Your weights go from 8 bits to 4. Name two different things that get better.">
+  Room, because the model is half as big and more conversations fit. And writing speed, because there is half as much to
+  read for each token.
+</Check>
+
+<Check q="Why is it a bad idea to put the current time at the very top of a system prompt?">
+  A saved prefix can only be reused up to the first token that differs. With the time on top, every request differs from the
+  first line, so nothing below it can be shared.
+</Check>
+
+<Check q="When does speculative decoding stop helping?">
+  When the guesses are often wrong, and when the server is full. Checking guesses uses arithmetic that other people in the
+  batch are waiting for.
+</Check>
+
+<Check q="What is the difference between static and continuous batching?">
+  In static batching a seat stays empty until everybody in the batch is finished. In continuous batching it goes to the next
+  request on the very next step.
+</Check>
+
+<Check q="Someone says their new GPU has twice the computing power, but chats are not any faster. What would you ask?">
+  How fast its memory is. Writing for one person waits for memory and hardly ever for arithmetic. The extra power helps with
+  reading long prompts, and with serving more people at once.
+</Check>
+
+## Come back to this page
+
+Do the questions again tomorrow, and once more in a week. Only the questions. When one of them makes you hesitate, go back to that chapter and no other.
+
+It feels too simple to work. But when a group of researchers [compared ten ways of studying](https://www.aft.org/ae/fall2013/dunlosky), these two came out on top: testing yourself, and spreading it out over time. Reading everything again, which is what most of us do, was not one of them.
+
+## Where to go next
+
+- **Run one.** Put a small model on whatever machine is in front of you. The tools are listed in [chapter 16](/inference-3d/every-device#if-you-want-to-try-it). Do the division first, then measure.
+- **Practise.** There are [short lessons with experiments](/) on the front page.
+- **Go deeper.** The [Inference Engineering](/inference-engineering) series covers all of this with measurements and calculators, and goes on to scaling and running a real service.
+- **Build it.** Start with [a GPT from scratch](/notes/gpt-from-scratch) and add a KV cache. When you see your own model stop doing the same work twice, you will not forget why it matters.

@@ -7,12 +7,23 @@ import { allNotes, inSeries, noteUrl, readingTime } from '../../lib/notes';
 
 const series = SERIES['inference-3d'];
 const chapters = inSeries(await allNotes(), 'inference-3d');
-const minutes = chapters.reduce((sum, note) => sum + readingTime(note.body), 0);
+const minutes = (list: typeof chapters) => list.reduce((sum, note) => sum + readingTime(note.body), 0);
+const at = (slug: string) => chapters.findIndex((note) => note.id === `inference-3d/${slug}`);
+
 const parts = [
-  { title: 'How it thinks', from: 1, to: 6 },
-  { title: 'How to make it fast', from: 7, to: 12 },
-  { title: 'On real machines', from: 13, to: chapters.length },
+  { title: 'How it thinks', from: 0, to: at('kv-cache') },
+  { title: 'How to make it fast', from: at('kv-cache'), to: at('every-device') },
+  { title: 'On real machines', from: at('every-device'), to: chapters.length },
 ];
+
+/** The five that make all the others easier, and what each one gives you. */
+const core = [
+  ['the-whole-machine', 'One token at a time, and every token is a trip through all the weights.'],
+  ['attention', 'How words read each other, and why that leaves notes behind.'],
+  ['encoding-and-decoding', 'Reading a prompt and writing an answer are two different kinds of work.'],
+  ['kv-cache', 'Why those notes are kept, and why they fill the GPU.'],
+  ['continuous-batching', 'How one trip through the weights can serve forty people.'],
+].map(([slug, why]) => ({ note: chapters[at(slug)], why }));
 ---
 
 <Base title={series.title} description={series.blurb}>
@@ -20,6 +31,10 @@ const parts = [
   <section class="hello col">
     <h1>{series.title}</h1>
     <p class="lede">{series.blurb}</p>
+    <p class="start">
+      <a id="continue" href={noteUrl(chapters[0].id)}>Start with chapter 1</a> <span id="progress"></span>
+    </p>
+    <p class="start">Or take <a href="#short-on-time">the short path</a>, and see <a href="#how-to-learn">how I would go through it</a>.</p>
   </section>
 
   <section class="home-section prose">
@@ -28,30 +43,32 @@ const parts = [
       it again for the next word. And still the answer appears faster than you can read it.
     </p>
     <p>
-      I wanted to be able to <em>see</em> why that works. So every chapter here starts with a question and has something to turn, step
-      through or break. About {Math.round(minutes / chapters.length)} minutes each, {Math.round(minutes / 5) * 5} in all.
+      I wanted to be able to <em>see</em> why that works. So every chapter here starts with a question and has pictures you go
+      through one step at a time, and can then turn, change and break. About {Math.round(minutes(chapters) / chapters.length)} minutes
+      of reading each, {Math.round(minutes(chapters) / 5) * 5} in all, plus whatever time you spend with the pictures.
     </p>
     <p>
-      Read them in order the first time. When you want measurements and more detail, each chapter points to the longer
+      They build on each other. Start at the top and go down, and at the bottom you will be able to say what happens between
+      pressing enter and seeing an answer. When you want measurements and more detail, each chapter points to the longer
       <a href="/inference-engineering">Inference Engineering</a> series.
     </p>
   </section>
 
   <section class="home-section prose">
     <Scene name="tray">
-      A taste, from <a href="/inference-3d/gpu-memory">the chapter on GPU memory</a>. Every cube is one gigabyte of an H100. Add
-      people until something falls off.
+      A taste, from <a href="/inference-3d/gpu-memory">the chapter on GPU memory</a>. Every cube is one gigabyte of an H100. Press
+      Next until something falls off.
     </Scene>
   </section>
 
   {
     parts.map((part) => (
-      <section class="home-section" aria-labelledby={`part-${part.from}`}>
-        <h2 class="side" id={`part-${part.from}`}>
+      <section class="home-section" aria-labelledby={`part-${part.from + 1}`}>
+        <h2 class="side" id={`part-${part.from + 1}`}>
           {part.title}
         </h2>
         <ol class="chapters">
-          {chapters.slice(part.from - 1, part.to).map((note) => (
+          {chapters.slice(part.from, part.to).map((note) => (
             <li>
               <span class="num">{note.data.chapter}</span>
               <div>
@@ -64,9 +81,70 @@ const parts = [
       </section>
     ))
   }
+
+  <section class="home-section prose" aria-labelledby="short-on-time">
+    <h2 id="short-on-time">Short on time?</h2>
+    <p>
+      People say that 20% of the work gives you 80% of the result. That is a rule of thumb and not a law, but this subject really
+      is a bit like that. Five chapters carry most of the weight. They are about {minutes(core.map((c) => c.note))} minutes of reading, and
+      everything else is easier once you have them.
+    </p>
+    <ol>
+      {
+        core.map(({ note, why }) => (
+          <li>
+            <a href={noteUrl(note.id)}>{note.data.short ?? note.data.title}</a> (chapter {note.data.chapter}). {why}
+          </li>
+        ))
+      }
+    </ol>
+    <p>
+      Add <a href="/inference-3d/every-device#the-one-sum">one division</a> from the chapter on devices, and you can already work
+      out how fast a model could run on almost any machine. Then come back and read the rest in order.
+    </p>
+  </section>
+
+  <section class="home-section prose" aria-labelledby="how-to-learn">
+    <h2 id="how-to-learn">How I would go through it</h2>
+    <ul>
+      <li>
+        <strong>Guess before you press Next.</strong> Say what you think will happen. When the picture shows something else, you
+        have found exactly the thing you did not understand yet.
+      </li>
+      <li>
+        <strong>Answer the question at the end before you open it.</strong> Opening it puts a tick next to the chapter on this page. The
+        ticks stay in your browser and nobody else can see them.
+      </li>
+      <li>
+        <strong>One or two chapters a day is enough.</strong> A day later, answer the last question again before you go on.
+      </li>
+      <li>
+        <strong>Finish with the <a href="/inference-3d/recap">recap</a>,</strong> and do its questions again a week later.
+      </li>
+    </ul>
+    <p>
+      The last three sound like nothing, and they do most of the work. When researchers
+      <a href="https://www.aft.org/ae/fall2013/dunlosky">compared ten ways of studying</a>, testing yourself and spreading it out over
+      time were the two that worked best.
+    </p>
+  </section>
 </Base>
 
 <style>
+  .start {
+    margin: 0.75rem 0 0;
+  }
+
+  .start #continue {
+    font-weight: 700;
+  }
+
+  .start span {
+    margin-left: 0.6rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
   .chapters {
     list-style: none;
     margin: 0;
@@ -98,4 +176,36 @@ const parts = [
     line-height: 1.55;
     color: var(--ink-2);
   }
+
+  .chapters li :global(.tick) {
+    margin-left: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--pen);
+  }
 </style>
+
+<script>
+  // Ticks for the chapters whose question was opened (see Check.astro), and a link to the next one.
+  try {
+    const done = new Set<string>(JSON.parse(localStorage.getItem('chapters-done') ?? '[]'));
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.chapters a')];
+    const isDone = (a: HTMLAnchorElement) => done.has(a.pathname.replace(/\/$/, ''));
+    const read = links.filter(isDone);
+    read.forEach((a) => {
+      const tick = document.createElement('span');
+      tick.className = 'tick';
+      tick.textContent = '✓ done';
+      a.after(tick);
+    });
+    const next = links.find((a) => !isDone(a));
+    const go = document.querySelector<HTMLAnchorElement>('#continue')!;
+    if (read.length && next) {
+      go.href = next.href;
+      go.textContent = `Continue: ${next.textContent}`;
+    }
+    if (read.length) document.querySelector('#progress')!.textContent = `${read.length} of ${links.length} done`;
+  } catch {
+    // storage is switched off, so the page is simply the list
+  }
+</script>

@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 
 const build = await rolldown({ input: new URL('../src/lib/scenes/sheet.ts', import.meta.url).pathname, logLevel: 'silent' });
 const { output } = await build.generate({ format: 'esm' });
-const { scenes, reach, draw, markup } = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`);
+const { scenes, begin, reach, draw, framing, markup } = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`);
 
 const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
 const vars = {};
@@ -70,9 +70,10 @@ await Promise.all(
     const gap = 8;
     const across = Math.min(steps.length, flag('phone') ? 4 : 2);
     const tiles = steps.map((step, i) => {
-      const state = { step, ...Object.fromEntries((scene.controls ?? []).map((c) => [c.id, c.value])) };
-      const picture = scene.build(state);
-      const inner = markup(draw(picture.solids, scene.camera, { width, height, points: reach(scene), pad: scene.pad }));
+      const picture = scene.build({ ...begin(scene), ...scene.tour?.[step].set, step });
+      const points = reach(scene);
+      const view = framing(scene.camera, points, picture.focus);
+      const inner = markup(draw(picture.solids, scene.camera, { width, height, points, view, pad: scene.pad }));
       return `<svg x="${(i % across) * (width + gap)}" y="${Math.floor(i / across) * (height + gap)}" width="${width}" height="${height}" overflow="hidden"><rect width="100%" height="100%" fill="${vars['--field']}"/>${inner}</svg>`;
     });
     const W = across * (width + gap) - gap;

@@ -91,7 +91,14 @@ export interface Frame {
   points: V3[];
   /** room for labels around the scene, in pixels: top, right, bottom, left */
   pad?: [number, number, number, number];
+  /** the part to fill the picture with (see `framing`); the whole scene when left out */
+  view?: Span;
 }
+
+/** left, right, top and bottom of what the camera sees, in world units on the screen plane */
+export type Span = [number, number, number, number];
+/** Two opposite corners of a part of the scene to look at closely. */
+export type Focus = [V3, V3];
 
 /** One SVG element. `text` is its content when it is a <text>. */
 export interface Shape {
@@ -153,7 +160,9 @@ interface View extends Basis {
   oy: number;
 }
 
-function fit(camera: Camera, { width, height, points, pad = [14, 14, 14, 14] }: Frame): View {
+/** What the camera has to show so that all these points are in the picture. */
+export function framing(camera: Camera, points: V3[], focus?: Focus): Span {
+  if (focus) points = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [focus[i & 1][0], focus[(i >> 1) & 1][1], focus[i >> 2][2]]);
   const axes = basis(camera);
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const p of points) {
@@ -164,6 +173,12 @@ function fit(camera: Camera, { width, height, points, pad = [14, 14, 14, 14] }: 
     if (sy < y0) y0 = sy;
     if (sy > y1) y1 = sy;
   }
+  return [x0, x1, y0, y1];
+}
+
+function fit(camera: Camera, { width, height, points, pad = [14, 14, 14, 14], view }: Frame): View {
+  const axes = basis(camera);
+  const [x0, x1, y0, y1] = view ?? framing(camera, points);
   const [top, right, bottom, left] = pad;
   const roomW = Math.max(40, width - left - right);
   const roomH = Math.max(40, height - top - bottom);
@@ -483,6 +498,9 @@ export const markup = (shapes: Shape[]) =>
 // ---------- movement ----------
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** The camera part of the way from one view to the next. */
+export const glide = (from: Span, to: Span, t: number) => to.map((n, i) => mix(from[i], n, t)) as Span;
 
 /** Every solid part of the way from one arrangement to the next. t runs 0..1. */
 export function between(from: Solid[], to: Solid[], t: number): Solid[] {

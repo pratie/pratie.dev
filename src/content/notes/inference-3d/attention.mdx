@@ -1,7 +1,7 @@
 ---
 title: How does a word find out what "it" means?
 short: Attention
-description: Attention is how words read each other. It is the best idea in the model and the most expensive one, and almost every recent change to it is an attempt to read less.
+description: Every word comes out of the table alone, knowing nothing about its sentence. Attention is how words read each other, and you can watch a real model do it.
 date: 2026-12-26
 series: inference-3d
 chapter: 4
@@ -44,43 +44,21 @@ One rule matters a lot later. In a chat model a word may only look **backwards**
 The last picture had numbers I chose. This one does not. Each row is a word doing the reading, and the towers show where it looked.
 
 <Scene name="skyline">
-  Measured in GPT-2 on "The Eiffel Tower is located in the city of". Change the head to see a different habit, and move the
-  slider to pick the word that is reading.
+  Measured in GPT-2 on "The Eiffel Tower is located in the city of". Step through the four habits first. Then choose a head
+  and a word yourself.
 </Scene>
 
 One set of queries, keys and values is called a **head**, and each head picks up its own habit. One always looks at the word before. One finds the last word that mattered. GPT-2 has 12 heads in each of its 12 layers, so 144 of these cities are being built at once.
 
 See the tall wall on the left, at the start marker? The shares have to add up to 100%, so a head with nothing useful to look at needs somewhere to put its attention. Many models park it on the very first token. Researchers call that an [attention sink](https://arxiv.org/abs/2309.17453).
 
-## The bill
+## What it costs
 
-Every word looks at every earlier word. For 1,000 tokens that is about half a million pairs. For a million tokens it is about 500 billion pairs, in every layer, for every head.
+Every word looks at every earlier word. For 1,000 tokens that is about half a million pairs, in every layer, for every head. And to be read later, each word's keys and values have to be **kept** somewhere.
 
-There is a second cost. To be read later, each word's keys and values have to be **kept**, for every head in every layer. This is [the KV cache](/inference-3d/kv-cache), and it gets a chapter of its own. For now, look at what happens if heads share.
+Those two costs, the reading and the keeping, are behind a good part of this series. The notes that are kept get their own chapter, [the KV cache](/inference-3d/kv-cache). Later we will ask whether a word really has to read [every other word](/inference-3d/cheaper-attention).
 
-<Scene name="heads">
-  A made-up small layer with 8 heads of 64 numbers each. The sizes are worked out from that.
-</Scene>
-
-For a long time **grouped-query attention** ([GQA](https://arxiv.org/abs/2305.13245)) was the normal choice, in Llama 3 and many others. DeepSeek went another way and stored one small compressed note for each word, which is **multi-head latent attention**, or MLA.
-
-## Reading less
-
-Sharing makes each word cheaper to keep. The bigger question is whether you need to read every word at all.
-
-When you look something up in a long book you do not read it from page one. You check the index and open a few pages.
-
-<Scene name="sparse">
-  A sketch with 24 past words. Real models use blocks of thousands of tokens, and the picks are learned.
-</Scene>
-
-During 2026 this moved from papers into the models people use:
-
-- **Pick a few.** DeepSeek Sparse Attention arrived in late 2025 and spread to several other open models over the next year. A small cheap scorer chooses which earlier tokens deserve a proper read.
-- **Squash, then pick.** [DeepSeek-V4](https://huggingface.co/blog/deepseekv4) alternates two kinds of layer. One squashes every 4 tokens into 1 and picks among those. The other squashes 128 into 1 and reads all of them. The team reports that at a million tokens, each new token needs 27% of the computing and 10% of the cache of their previous model.
-- **Running summary.** Linear attention keeps a summary of fixed size instead of a list. [Kimi Linear](https://arxiv.org/abs/2510.26692) mixes three such layers with one layer of ordinary attention.
-
-None of these is free. A summary can blur a detail, and a picker can miss the one line you needed. A [paper from November 2026](https://arxiv.org/abs/2611.39147) even proves limits on what picking a fixed number of tokens can do. So the open question is not "sparse or full". It is how many full layers you still need to keep the others honest.
+But first there is something missing. Look at what attention does: it copies things from one word to another. It moves what is already there. If the answer is nowhere in the sentence, who knows it?
 
 <Check q="Why can the model not simply look ahead at the next word?">
   While it is writing, the next word has not been written yet. It is the thing being decided. During training the later
@@ -90,4 +68,4 @@ None of these is free. A summary can blur a detail, and a picker can miss the on
 
 ## To go deeper
 
-[Build a GPT from scratch](/notes/gpt-from-scratch#attention) does attention with numbers small enough to check by hand. [From GPT-2 to Kimi K3](/notes/gpt2-to-kimi-k3) follows how the design changed over seven years.
+[Build a GPT from scratch](/notes/gpt-from-scratch#attention) does attention with numbers small enough to check by hand. The [other half of the layer](/inference-3d/feed-forward) comes next.

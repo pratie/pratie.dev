@@ -1,7 +1,7 @@
 /** Scenes about machines: every kind of device, and one server made faster a step at a time. */
 import { box, label, line, type Solid } from '../solid';
 import { cacheGb } from './memory';
-import { n0, n1, range, type Scene } from './types';
+import { guided, n0, n1, range, type Scene } from './types';
 
 // ---------- zooming out from a hobby board to a wafer ----------
 
@@ -82,22 +82,27 @@ export const EDGE = [
   { name: 'RTX 4090', read: 11234, write: 143.4 },
 ];
 
-export const edge: Scene = {
+export const edge = guided({
   alt: 'Six devices, each with a rod for the time it takes. The blue part is reading the prompt and the yellow part is writing the answer.',
   camera: { yaw: 20, pitch: 42 },
   pad: [14, 104, 24, 14],
-  shape: [0.56, 0.86],
+  shape: [0.58, 1],
   extremes: [{ prompt: 1000, answer: 250 }],
   controls: [
     { id: 'prompt', label: 'Words to read', value: 1000, min: 100, max: 8000, step: 100, unit: 'tokens' },
     { id: 'answer', label: 'Words to write', value: 250, min: 10, max: 500, step: 10, unit: 'tokens' },
+  ],
+  tour: [
+    { name: 'A normal question', set: { prompt: 1000, answer: 250 } },
+    { name: 'A long document', set: { prompt: 8000, answer: 10 }, say: 'Give it 8,000 tokens to read and ask for a one-line answer. Now everything is blue. Reading is arithmetic, and the RTX 4090 has the most of it, so it wins.' },
+    { name: 'A long story', set: { prompt: 100, answer: 500 }, say: 'Turn it around: a short question and a long answer. Everything is yellow. Writing depends on memory, and for this small model the MacBook is quicker than the 4090.' },
   ],
   build({ prompt = 1000, answer = 250 }) {
     const rows = EDGE.map((d) => ({ ...d, r: prompt / d.read, w: answer / d.write }));
     const longest = Math.max(...rows.map((d) => d.r + d.w));
     const solids: Solid[] = [];
     rows.forEach((d, i) => {
-      const z = (2.5 - i) * 1.3; // the slowest in front, so its long rod hides nothing
+      const z = (2.5 - i) * 1.5; // the slowest in front, so its long rod hides nothing
       const [a, b] = [Math.max(0.03, (d.r / longest) * 9), Math.max(0.03, (d.w / longest) * 9)];
       solids.push(box(`r${i}`, [-4.5 + a / 2, 0, z], [a, 0.42, 0.62], 'pen'), box(`w${i}`, [-4.5 + a + b / 2, 0, z], [b, 0.42, 0.62], 'mark'));
       solids.push(label(`n${i}`, [-4.5 + a + b, 0.3, z], `${d.name}, ${d.r + d.w < 9.95 ? n1(d.r + d.w) : n0(d.r + d.w)} s`, { anchor: 'start', dx: 8, dy: 4, tone: 'soft' }));
@@ -114,7 +119,7 @@ export const edge: Scene = {
       }`,
     };
   },
-};
+});
 
 // ---------- one server, made faster a step at a time ----------
 

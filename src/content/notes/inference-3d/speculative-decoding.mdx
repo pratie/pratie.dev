@@ -4,7 +4,7 @@ short: Speculative decoding
 description: Checking a guess is much cheaper than coming up with the answer. So let a small, quick model guess ahead, and let the large one mark its homework.
 date: 2026-12-26
 series: inference-3d
-chapter: 10
+chapter: 14
 prereqs:
   - note: inference-3d/kv-cache
     why: The large model relies on its cache to check several guesses in one pass.
@@ -22,7 +22,7 @@ export const pct = (x) => `${Math.round(x * 100)}%`;
 
 Some words are hard to choose. Many are not. After "once upon a", nobody needs a giant model. But the giant model does a full pass for "time" all the same, and that pass costs exactly as much as the one for the most difficult word on the page.
 
-Can we stop paying full price for the easy words?
+So far we have made each trip through the weights [lighter](/inference-3d/quantization) and [shared it](/inference-3d/continuous-batching). Can one trip also give *one person* more than one word?
 
 ## Check, do not write
 

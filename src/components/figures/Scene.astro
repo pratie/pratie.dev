@@ -2,8 +2,8 @@
 // A 3D scene the reader can step through and turn. The scene itself, what is in it and what it
 // says at each step, is a pure function in src/lib/scenes/. The drawing is src/lib/solid.ts.
 import Figure from './Figure.astro';
-import { draw, markup } from '../../lib/solid';
-import { reach, scenes, type State } from '../../lib/scenes';
+import { draw, framing, markup } from '../../lib/solid';
+import { begin, reach, scenes, unit } from '../../lib/scenes';
 
 interface Props {
   name: string;
@@ -14,11 +14,14 @@ const scene = scenes[name];
 if (!scene) throw new Error(`No 3D scene named "${name}" in src/lib/scenes`);
 
 const controls = scene.controls ?? [];
-const start: State = Object.fromEntries([['step', 0], ...controls.map((c) => [c.id, c.value])]) as State;
+const start = begin(scene);
 const first = scene.build(start);
+const said = scene.tour?.[0].say ?? first.say;
 const width = 760;
 const height = Math.round(width * scene.shape[0]);
-const svg = markup(draw(first.solids, scene.camera, { width, height, points: reach(scene), pad: scene.pad }));
+const points = reach(scene);
+const view = framing(scene.camera, points, first.focus);
+const svg = markup(draw(first.solids, scene.camera, { width, height, points, view, pad: scene.pad }));
 const uid = crypto.randomUUID().slice(0, 8);
 const steps = scene.steps ?? [];
 ---
@@ -44,7 +47,7 @@ const steps = scene.steps ?? [];
         )
       }
 
-      <p class="say" data-say aria-live="polite">{first.say}</p>
+      <p class="say" data-say aria-live="polite">{said}</p>
 
       {
         first.facts && (
@@ -68,7 +71,7 @@ const steps = scene.steps ?? [];
                   <label for={`${uid}-${c.id}`}>{c.label}</label>
                   <select class="field-input" id={`${uid}-${c.id}`} data-in={c.id}>
                     {c.options.map((option, i) => (
-                      <option value={i} selected={i === c.value}>
+                      <option value={i} selected={i === start[c.id]}>
                         {option}
                       </option>
                     ))}
@@ -77,8 +80,8 @@ const steps = scene.steps ?? [];
               ) : (
                 <div class="slider">
                   <label for={`${uid}-${c.id}`}>{c.label}</label>
-                  <input type="range" id={`${uid}-${c.id}`} data-in={c.id} data-unit={c.unit ?? ''} min={c.min} max={c.max} step={c.step ?? 1} value={c.value} />
-                  <output for={`${uid}-${c.id}`}>{c.value.toLocaleString('en') + (c.unit ?? '')}</output>
+                  <input type="range" id={`${uid}-${c.id}`} data-in={c.id} data-unit={c.unit ?? ''} min={c.min} max={c.max} step={c.step ?? 1} value={start[c.id]} />
+                  <output for={`${uid}-${c.id}`}>{unit(start[c.id], c.unit)}</output>
                 </div>
               ),
             )}
@@ -278,8 +281,8 @@ const steps = scene.steps ?? [];
 
 <script>
   import { h, reducedMotion } from '../../lib/fig';
-  import { between, draw, type Camera, type Shape, type Solid } from '../../lib/solid';
-  import { reach, scenes, type Scene, type State } from '../../lib/scenes';
+  import { between, draw, framing, glide, type Camera, type Focus, type Shape, type Solid, type Span } from '../../lib/solid';
+  import { begin, reach, scenes, unit, type Scene, type State } from '../../lib/scenes';
 
   const NS = 'http://www.w3.org/2000/svg';
   const ease = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -291,6 +294,11 @@ const steps = scene.steps ?? [];
     state: State = { step: 0 };
     /** what is on screen now, which may be halfway between two steps */
     shown: Solid[] = [];
+    /** the part the camera is looking at, the view it is leaving, and how far along it is */
+    focus?: Focus;
+    left?: Span;
+    along = 1;
+    view!: Span;
     width = 760;
     running = 0;
     queued = false;
@@ -300,20 +308,19 @@ const steps = scene.steps ?? [];
       if (!this.scene) return;
       this.svg = this.querySelector('svg.solid')!;
       this.camera = { ...this.scene.camera };
-      this.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-in]').forEach((input) => {
-        this.state[input.dataset.in!] = Number(input.value);
+      this.state = begin(this.scene);
+      this.inputs.forEach((input) => {
+        this.state[input.dataset.in!] = Number(input.value); // a browser may bring back an earlier choice after a reload
         const read = () => {
           this.state[input.dataset.in!] = Number(input.value);
-          const output = input.parentElement?.querySelector('output');
-          if (output) output.textContent = Number(input.value).toLocaleString('en') + (input.dataset.unit ?? '');
           this.go();
         };
         input.addEventListener('input', read);
         input.addEventListener('change', read);
       });
-      this.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => this.go(Number(b.dataset.step))));
-      this.querySelector('[data-back]')?.addEventListener('click', () => this.go(this.state.step - 1));
-      this.querySelector('[data-next]')?.addEventListener('click', () => this.go(this.last ? 0 : this.state.step + 1));
+      this.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => this.visit(Number(b.dataset.step))));
+      this.querySelector('[data-back]')?.addEventListener('click', () => this.visit(this.state.step - 1));
+      this.querySelector('[data-next]')?.addEventListener('click', () => this.visit(this.last ? 0 : this.state.step + 1));
 
       const turn = this.querySelector<HTMLInputElement>('[data-turn]')!;
       turn.addEventListener('input', () => {
@@ -322,10 +329,18 @@ const steps = scene.steps ?? [];
       });
       this.drag(turn);
 
-      this.shown = this.scene.build(this.state).solids;
+      const first = this.scene.build(this.state);
+      this.shown = first.solids;
+      this.focus = first.focus;
       this.resize();
       if ('ResizeObserver' in window) new ResizeObserver(() => this.resize()).observe(this);
-      this.go();
+      const fresh = Object.entries(begin(this.scene)).every(([id, value]) => this.state[id] === value);
+      if (fresh) this.visit(0);
+      else this.go();
+    }
+
+    get inputs() {
+      return this.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-in]');
     }
 
     get last() {
@@ -381,7 +396,10 @@ const steps = scene.steps ?? [];
       const { width, scene } = this;
       const height = Math.round(width * scene.shape[width < 520 ? 1 : 0]);
       this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      this.put(draw(this.shown, this.camera, { width, height, points: reach(scene), pad: scene.pad }));
+      const points = reach(scene);
+      const goal = framing(this.camera, points, this.focus);
+      this.view = this.left && this.along < 1 ? glide(this.left, goal, this.along) : goal;
+      this.put(draw(this.shown, this.camera, { width, height, points, view: this.view, pad: scene.pad }));
     }
 
     /** Reuse the elements already there and change only what differs. */
@@ -403,18 +421,32 @@ const steps = scene.steps ?? [];
       while (nodes.length > shapes.length) this.svg.lastChild!.remove();
     }
 
-    /** Move to a step, or redraw this one after a control changed. */
-    go(step = this.state.step) {
+    /** Move to a step. On a tour the stop also moves the controls, and has its own thing to say. */
+    visit(step: number) {
       const count = this.scene.steps?.length ?? 1;
       this.state.step = Math.min(count - 1, Math.max(0, step));
+      const stop = this.scene.tour?.[this.state.step];
+      Object.assign(this.state, stop?.set);
+      this.go(stop?.say, true);
+    }
+
+    /** Redraw for the step and the controls as they are now. */
+    go(say?: string, touring = !this.scene.tour) {
       const picture = this.scene.build(this.state);
 
-      this.querySelector('[data-say]')!.textContent = picture.say;
+      this.inputs.forEach((input) => {
+        const value = this.state[input.dataset.in!];
+        input.value = String(value);
+        const output = input.parentElement?.querySelector('output');
+        if (output) output.textContent = unit(value, input.dataset.unit);
+      });
+      this.querySelector('[data-say]')!.textContent = say ?? picture.say;
       this.querySelector('[data-facts]')?.replaceChildren(
         ...(picture.facts ?? []).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))),
       );
       this.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => {
-        if (Number(b.dataset.step) === this.state.step) b.setAttribute('aria-current', 'step');
+        // once the reader moves a control, they have left the tour, so no stop is marked
+        if (touring && Number(b.dataset.step) === this.state.step) b.setAttribute('aria-current', 'step');
         else b.removeAttribute('aria-current');
       });
       const back = this.querySelector<HTMLButtonElement>('[data-back]');
@@ -424,6 +456,9 @@ const steps = scene.steps ?? [];
 
       const from = this.shown;
       const run = ++this.running;
+      this.left = this.view;
+      this.focus = picture.focus;
+      this.along = 1;
       if (reducedMotion()) {
         this.shown = picture.solids;
         this.paint();
@@ -434,7 +469,8 @@ const steps = scene.steps ?? [];
         if (run !== this.running) return;
         began ||= now;
         const t = Math.min(1, (now - began) / 650);
-        this.shown = between(from, picture.solids, ease(t));
+        this.along = ease(t);
+        this.shown = between(from, picture.solids, this.along);
         this.render();
         if (t < 1) requestAnimationFrame(tick);
       };

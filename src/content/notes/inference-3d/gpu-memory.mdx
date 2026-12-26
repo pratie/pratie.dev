@@ -4,7 +4,7 @@ short: GPU memory
 description: An H100 has 80 GB. A model goes in, then the conversations, and suddenly there is no room. Where it goes, how half of it used to be wasted, and what to do when it runs out.
 date: 2026-12-26
 series: inference-3d
-chapter: 8
+chapter: 10
 prereqs:
   - note: inference-3d/kv-cache
     why: The cache is the part of memory that grows, and most of this chapter is about it.
@@ -25,7 +25,7 @@ Here is the card as a tray. Every cube is one gigabyte.
   Each gigabyte is 1,000,000,000 bytes.
 </Scene>
 
-Try this: leave the model alone and drag **People chatting** to the right. Then put it back and drag the length of each chat. Then switch the weights to 4 bits, and see how many people that lets in.
+Go through the six steps first. Then play with it: change the model, let more people in, make their chats longer, and see what falls off the edge.
 
 Three things live on the tray. The **weights**, dark, a fixed size. A bit of **working space**, white, for results that are needed only for a moment. And the **conversations**, yellow, which are the [KV cache](/inference-3d/kv-cache). Yellow is the only part that grows. One 8K-token chat with the 70B model is {cacheGb(1, 8).toFixed(1)} GB.
 
@@ -68,6 +68,10 @@ This matters most for agents. An agent calls a tool, waits ten seconds, reads th
   41 GB are left, and 41 divided by 2.7 is about 15. Store the cache in 8 bits and each one needs half as much, so about 30
   fit. That is the kind of sum that decides how many GPUs a company buys.
 </Check>
+
+## What next?
+
+Three things on the tray, so three ways to make room. The working space is small. The yellow cubes we have looked at. What about the dark ones, the weights themselves? Do they have to be that big?
 
 ## To go deeper
 

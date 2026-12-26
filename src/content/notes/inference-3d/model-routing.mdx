@@ -4,7 +4,7 @@ short: Model routing
 description: Someone asks what 2 + 2 is, and a model with a trillion weights wakes up to answer. Sending easy questions somewhere smaller sounds obvious. Knowing which ones are easy is the hard part.
 date: 2026-12-26
 series: inference-3d
-chapter: 12
+chapter: 15
 ---
 
 import Scene from '../../../components/figures/Scene.astro';
@@ -29,7 +29,7 @@ A **router** reads the question and guesses how hard it is before anyone tries. 
 
 A **cascade** lets the small model try first. If the answer looks shaky, the question goes up. The decision is better, because there is an answer to judge. But the people who get sent up wait twice.
 
-Slide the threshold around. There is no setting where all blocks are green at the lowest price. You are choosing which mistakes you would rather make: paying too much for easy questions, or giving bad answers to hard ones.
+Then slide the threshold around yourself. There is no setting where all blocks are green at the lowest price. You are choosing which mistakes you would rather make: paying too much for easy questions, or giving bad answers to hard ones.
 
 ## Is it worth it?
 

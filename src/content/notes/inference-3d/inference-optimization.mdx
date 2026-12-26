@@ -4,7 +4,7 @@ short: Putting it together
 description: Take a model that does not even fit. Apply what is in this series, one step at a time, and watch what each step buys. Then use the same way of thinking on your own system.
 date: 2026-12-26
 series: inference-3d
-chapter: 14
+chapter: 17
 prereqs:
   - note: inference-3d/the-whole-machine
     why: The machine we are about to make fast.
@@ -43,7 +43,7 @@ There are dozens of techniques, and new ones every month. I find them easier to 
 
 **Room.** Does everything fit? You feel it as "out of memory", or as people waiting in line while the chip looks half asleep. Helped by [smaller weights](/inference-3d/quantization), a [smaller cache](/inference-3d/kv-cache#making-the-shelf-smaller), [paging](/inference-3d/gpu-memory#half-the-shelf-used-to-be-empty), and [moving idle chats away](/inference-3d/gpu-memory#when-it-is-still-not-enough).
 
-**The road.** How fast can bytes get from memory to the chip? You feel it as words appearing slowly. Helped by reading less, with smaller weights or [sparse attention](/inference-3d/attention#reading-less), and by getting more from each trip, with [batching](/inference-3d/continuous-batching) and [speculation](/inference-3d/speculative-decoding).
+**The road.** How fast can bytes get from memory to the chip? You feel it as words appearing slowly. Helped by reading less, with smaller weights or [cheaper attention](/inference-3d/cheaper-attention#read-fewer-words), and by getting more from each trip, with [batching](/inference-3d/continuous-batching) and [speculation](/inference-3d/speculative-decoding).
 
 **Arithmetic.** How much can the chip calculate? You feel it as a long wait before the first word. Helped by [not reading the same prompt twice](/inference-3d/kv-cache#sharing-it), by [cutting long prompts up](/inference-3d/continuous-batching#the-person-with-the-suitcase), and by [asking a smaller model](/inference-3d/model-routing).
 
@@ -90,8 +90,4 @@ So pick the device closest to you. Do the division. Then go and see how close yo
   prompts into pieces. 4-bit weights would do much less here than you might hope.
 </Check>
 
-## Where to go next
-
-- To **practise**, there are [short lessons with experiments](/) on the front page.
-- To **go deeper**, the [Inference Engineering](/inference-engineering) series covers each of these with measurements and calculators, and goes on to scaling and running a real service.
-- To **build it yourself**, start with [a GPT from scratch](/notes/gpt-from-scratch) and add a KV cache..
+There is one more page. It is [the whole series in one picture](/inference-3d/recap), with questions to find out what stuck.

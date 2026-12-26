@@ -1,7 +1,7 @@
 ---
 title: What happens when you press enter?
 short: The whole machine
-description: You type a few words and an answer comes back. Follow three words all the way through the model and out the other side, and you will have met every idea in this series.
+description: You type a few words and an answer comes back. Follow three words through the model, look inside one of its layers, and come out the other side with a fourth word.
 date: 2026-12-26
 series: inference-3d
 chapter: 1
@@ -19,9 +19,20 @@ What happened in that moment? Something had to turn your words into numbers, pus
 Press **Next** and watch it happen. You can drag the picture to turn it.
 
 <Scene name="machine">
-  The three words and their token ids are real GPT-2 values. The number of layers, the shape of the blocks and the
-  final scores are simplified so you can see them.
+  The words, their token ids, the share of attention, the guesses along the way and the final scores are all real GPT-2. The
+  picture is simplified: it draws four of the twelve layers, five of the 768 numbers in each vector, and the heights of those
+  are made up.
 </Scene>
+
+## Two jobs in every layer
+
+The middle is where the thinking happens, so look at it once more. Every layer does the same two things.
+
+First comes **attention**. The words read each other. Notice that it is one long plate, because all the words are in there together.
+
+Then comes **feed-forward**. Here there is a separate block for each word. Nobody talks. Each word takes what it just heard and the model adds something it knows.
+
+Then the next layer does it again, and the next one. In between, the guess gets a little better each time. The two jobs get [a](/inference-3d/attention) [chapter](/inference-3d/feed-forward) each, and then [a third one](/inference-3d/training-and-inference) about how they learn.
 
 ## The one thing to notice
 
@@ -51,11 +62,17 @@ Wherever you see a lot of red, there is a trick that removes it. Finding that tr
 
 ## The route
 
-The first half is about how the machine thinks. [Tokenization](/inference-3d/tokenization) cuts the text. [Embeddings](/inference-3d/embeddings) turn the pieces into something with meaning. [Attention](/inference-3d/attention) lets them read each other. Then [the paper that started it](/inference-3d/attention-is-all-you-need), and [what "encoding" and "decoding" really mean](/inference-3d/encoding-and-decoding).
+The chapters build on each other, so the first time I would go from front to back. At the end you press enter once more, and by then you can name everything that happens.
 
-The second half is about making it fast. [The KV cache](/inference-3d/kv-cache) stops it repeating itself. [GPU memory](/inference-3d/gpu-memory) is where it all has to fit. [Batching](/inference-3d/continuous-batching), [speculation](/inference-3d/speculative-decoding), [quantization](/inference-3d/quantization) and [routing](/inference-3d/model-routing) each remove a different kind of waste. Then we take it to [every kind of device](/inference-3d/every-device), and finish by [putting all of it on one GPU](/inference-3d/inference-optimization).
+**How it thinks.** [Tokenization](/inference-3d/tokenization) cuts the text. [Embeddings](/inference-3d/embeddings) turn the pieces into something with meaning. [Attention](/inference-3d/attention) lets them read each other, and [feed-forward](/inference-3d/feed-forward) adds what the model knows. Then [how both of them learn](/inference-3d/training-and-inference), [the paper that started it](/inference-3d/attention-is-all-you-need), and [what "encoding" and "decoding" really mean](/inference-3d/encoding-and-decoding).
+
+**How to make it fast.** [The KV cache](/inference-3d/kv-cache) stops it repeating itself, and [GPU memory](/inference-3d/gpu-memory) is where everything has to fit. [Quantization](/inference-3d/quantization) makes the weights smaller. [Batching](/inference-3d/continuous-batching) shares each reading between many people. [Cheaper attention](/inference-3d/cheaper-attention), [speculation](/inference-3d/speculative-decoding) and [routing](/inference-3d/model-routing) each remove another kind of waste.
+
+**On real machines.** We take it to [every kind of device](/inference-3d/every-device), [put all of it on one GPU](/inference-3d/inference-optimization), and finish with [a recap](/inference-3d/recap).
+
+In a hurry? There is [a short path through five chapters](/inference-3d#short-on-time) that gives you most of it.
 
 <Check q="A model is writing a 200-token answer. How many times do its weights get read from memory?">
-  About 200 times, once for each token. Nearly everything in the second half of this series is a way to read them fewer
-  times, read less each time, or share one reading between many people.
+  About 200 times, once for each token. Nearly everything in the part about speed is a way to read them fewer times, read
+  less each time, or share one reading between many people.
 </Check>

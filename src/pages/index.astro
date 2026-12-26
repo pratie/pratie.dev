@@ -17,10 +17,10 @@ const chapters=inSeries(await allNotes(),'inference-3d');
     </section>
     <section class="machine">
       <h2>What happens when you press enter?</h2>
-      <p>You type three words and the model writes a fourth. Step through the machine and see where that word comes from. Drag to turn it.</p>
+      <p>You type three words and the model writes a fourth. Step through the machine, look inside one of its layers, and see where that word comes from. Drag to turn it.</p>
       <Scene name="machine">
-        The words and their ids are real GPT-2 values. The layers and scores are simplified. This is the first of fourteen chapters
-        in <a href="/inference-3d">Inference in 3D</a>.
+        The words, the attention, the guesses and the scores are real GPT-2 values. The shapes are simplified. This is the first of
+        {chapters.length} chapters in <a href="/inference-3d">Inference in 3D</a>.
       </Scene>
       <ol class="chapters">{chapters.map((note)=><li>
         <a href={noteUrl(note.id)}><span>{note.data.chapter}</span>{note.data.title}</a>

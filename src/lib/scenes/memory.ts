@@ -1,6 +1,6 @@
 /** Scenes about where things live: the KV cache, GPU memory, pages, and slower places to keep notes. */
 import { box, label, line, type Solid, type Tone } from '../solid';
-import { n0, n1, range, type Scene } from './types';
+import { guided, n0, n1, range, type Scene } from './types';
 
 // ---------- the KV cache ----------
 
@@ -83,7 +83,7 @@ export function cubes(parts: { id: string; gb: number; tone: Tone }[], origin = 
   return { solids, total };
 }
 
-export const tray: Scene = {
+export const tray = guided({
   alt: 'A tray holding eighty cubes, one for each gigabyte of an H100. Dark cubes are the model, yellow cubes are conversations. Red cubes have fallen off the edge.',
   camera: { yaw: 28, pitch: 40 },
   pad: [14, 14, 14, 14],
@@ -94,6 +94,14 @@ export const tray: Scene = {
     { id: 'bits', label: 'Bits for each weight', value: 1, options: BITS.map((b) => `${b} bits`) },
     { id: 'users', label: 'People chatting', value: 2, min: 1, max: 32 },
     { id: 'context', label: 'Length of each chat', value: 8, min: 2, max: 64, step: 2, unit: 'K tokens' },
+  ],
+  tour: [
+    { name: 'The model', set: { model: 1, bits: 1, users: 1, context: 2 }, say: 'Llama 3 70B goes in first, at one byte for each weight. That is 70 of the 80 cubes, gone before anybody has said hello. One short chat fits on top.' },
+    { name: 'Two people', set: { model: 1, bits: 1, users: 2, context: 8 }, say: 'Two people with longer chats, 8,000 tokens each. Every chat brings its own yellow cubes. It still fits, but look how little is left.' },
+    { name: 'One too many', set: { model: 1, bits: 1, users: 3, context: 8 }, say: 'A third person arrives and the cubes fall off the edge (red). The model is the same, and it worked a minute ago. This is what “out of memory” looks like.' },
+    { name: 'Smaller weights', set: { model: 1, bits: 2, users: 3, context: 8 }, say: 'Store each weight in 4 bits instead of 8. The dark pile halves, and suddenly there is a lot of room. The next chapter is about what that does to the answers.' },
+    { name: 'A full house', set: { model: 1, bits: 2, users: 15, context: 8 }, say: 'So let people in. Fifteen of them now share a card that was full with two.' },
+    { name: 'Long chats', set: { model: 1, bits: 2, users: 15, context: 16 }, say: 'And then everybody keeps talking. The chats get twice as long, nobody new has come in, and the card is overflowing again. Now try your own numbers.' },
   ],
   build(state) {
     const { model = 1, bits = 1, users = 2, context = 8 } = state;
@@ -122,7 +130,7 @@ export const tray: Scene = {
       ],
     };
   },
-};
+});
 
 // ---------- reserving a whole row, or renting small pages ----------
 

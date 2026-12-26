@@ -4,7 +4,7 @@ short: The KV cache
 description: Without it, a model would redo all of its earlier work for every new word. With it, writing becomes fast, and memory becomes the thing everyone fights over.
 date: 2026-12-26
 series: inference-3d
-chapter: 7
+chapter: 9
 prereqs:
   - note: inference-3d/attention
     why: The cache holds keys and values, so you need to know what those are.
@@ -17,6 +17,8 @@ import { count, span } from '../../../lib/calcs';
 import { cacheGb, MODELS } from '../../../lib/scenes/memory';
 
 export const longest = kv.totals[kv.totals.length - 1];
+
+This is where the second part of the series begins. You know how the machine thinks. Now let's find out what it does for no reason.
 
 A model has written 999 words and is about to write the next one. To do that, attention needs the keys and values of all 999 words before it.
 
@@ -47,13 +49,13 @@ The size is easy to work out. For each token, each layer keeps one key and one v
 
 That sounds harmless. But a chat of 8,000 tokens then needs {cacheGb(1, 8).toFixed(1)} GB. For one person. Twelve people like that would fill a 32 GB gaming card, before you have put a model on it.
 
-This is worth sitting with for a moment. The weights are a fixed cost that everyone shares. The cache is a cost *for each person*, and it grows while they talk. So when a server is "full", it is usually not out of computing power. It is out of shelf space.
+This is worth sitting with for a moment. The [dark pile](/inference-3d/training-and-inference#and-when-it-answers-you), the weights, is a fixed cost that everyone shares. The cache is a cost *for each person*, and it grows while they talk. So when a server is "full", it is usually not out of computing power. It is out of shelf space.
 
 ## Making the shelf smaller
 
 Once you see it that way, a lot of recent work turns out to be about one number, the bytes kept for each token.
 
-- **Keep fewer copies.** Heads [share or compress](/inference-3d/attention#the-bill) their keys and values.
+- **Keep fewer copies.** Heads can [share or compress](/inference-3d/cheaper-attention#share-the-notes) their keys and values.
 - **Keep them in fewer bits.** Storing the cache in 8 bits instead of 16 fits twice as much. A [vLLM study from May 2026](https://vllm.ai/blog/2026-05-11-turboquant) found this costs next to nothing in quality, while the 3-bit versions they tried could do real damage.
 - **Keep notes instead of words.** DeepSeek-V4 squashes old tokens together before storing them, which is how it gets by with [a tenth of the cache](https://huggingface.co/blog/deepseekv4) of the model before it at a million tokens.
 

@@ -1,0 +1,109 @@
+---
+title: Who learns what, and who does what afterwards?
+short: Training and use
+description: Attention and feed-forward each have one job while the model is being trained and another while it answers you. I trained the smallest model I could think of to watch both of them learn.
+date: 2026-12-26
+series: inference-3d
+chapter: 6
+prereqs:
+  - note: inference-3d/feed-forward
+    why: You need both halves of a layer before you can compare them.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import tiny from '../../../data/tiny.json';
+import { LLAMA } from '../../../lib/scenes/inside';
+
+export const whole = tiny.kinds.whole;
+
+When you chat with a model, is it learning from you?
+
+Not while you chat. Its weights were set months ago, and nothing you type changes them. (A company may train a later version on old chats. That is another model, on another day.) A model has two lives. In the first it is **trained**: it reads an enormous amount of text and its weights change all the time. In the second it is **used**, which is what we call inference, and they never change again.
+
+The same two parts, attention and feed-forward, are there in both. But they are not doing the same thing.
+
+## One round of training
+
+How do you teach a pile of random numbers to write? You let it guess, over and over, and correct it every time.
+
+<Scene name="training">
+  Real bets from a tiny model I trained on my laptop, after 30 rounds and after 500. The red lines show the idea and are not
+  measured. One round here means going through all {tiny.seen} training sentences once.
+</Scene>
+
+Each of those steps has a name that you will meet everywhere. The guess is the **forward pass**. The size of the mistake is the **loss**. Tracing the blame is the **backward pass**, or backpropagation. The nudge is one step of the **optimizer**.
+
+Inference is only the first of the four. Forward, and done. There is nothing to compare with, because nobody knows the right answer yet.
+
+Did you notice that all eight guesses were made at the same time? In training the text already exists, so no word has to wait for another. When the model writes for you, the next word does not exist yet, and it has to go one at a time. Keep that in mind. It is the reason for half of this series.
+
+## What does each part learn?
+
+I did not want to take somebody's word for this, so I made up a language that is small enough to watch.
+
+It has {tiny.all} sentences, all like "the film was not bad so i feel happy". The last word depends on two words together. *Very good* is happy, and so is *not bad*. *Not good* is sad, and so is *very bad*. Knowing only one of the two words gets you nowhere.
+
+Then I trained three models on it. One with both parts, one with only attention, one with only feed-forward.
+
+<Scene name="learn">
+  Real runs of a model with one layer. The taller a word, the more attention "feel" pays to it. The four sentences shown were
+  never used in training. I ran each kind {whole.runs} times and show the run whose attention is easiest to read. With both
+  parts, {whole.learned} of the {whole.runs} learned the rule within 500 rounds. With one part missing, none did.
+</Scene>
+
+Go through it once with both parts, then change the menu and go through it again.
+
+**Attention learned where to look.** At the start it looks everywhere. At the end it looks at the two words that decide the answer.
+
+**Feed-forward learned what it means.** "Not" is a bad sign and "bad" is a bad sign, and together they are good news. Somebody has to work that out, and adding the two up will not do it.
+
+There is a nice detail in the middle. For more than a hundred rounds nothing seems to happen. Feed-forward cannot learn the rule until attention brings it the two words. And attention has no reason to bring them until feed-forward can do something with them. My reading is that they are waiting for each other. Then one of them moves a little, and suddenly it all goes quickly. A [paper from June 2026](https://arxiv.org/abs/2606.18164) worked out the maths for a similar toy and found stages too: attention locks on to the right word, and that lets the other part finish learning.
+
+## Is that true for big models too?
+
+Roughly, with some care.
+
+Some attention heads learn a very useful habit. If "Harry" was followed by "Potter" once, look back and expect it again. In small models these heads [appear quite suddenly](https://arxiv.org/abs/2209.11895), at the same moment the model gets better at using what is in front of it.
+
+And facts do seem to sit mostly in the feed-forward parts, as we saw with the Eiffel Tower.
+
+But the border is not a wall. In [a study from July 2026](https://arxiv.org/abs/2607.18363), models were built from attention only and given the same number of weights, stacked much deeper. They came out nearly as good. Where did they fall short? In remembering things from training. When the answer was somewhere in the text in front of them, they were even a little better.
+
+So a deep stack of attention can learn to do some of the thinking. But if you ask what each part is *best* at, it is the same answer as in the tiny model. One looks things up in the text. The other knows things.
+
+## And when it answers you
+
+Now the weights are frozen. No blame, no nudge. The text runs forward through the same two parts, and all that is left is work.
+
+**Attention fetches from your conversation.** Your name, the file you pasted, the question from ten minutes ago. None of it was in the training data. It is only in the text, so it has to be looked up there.
+
+**Feed-forward adds what was learned.** That skies are blue, how a Python loop is written, what usually follows "once upon a".
+
+They also cost very different things, and this is the picture I would remember from this chapter.
+
+<Scene name="roles">
+  Worked out from the published shape of Llama 3 70B, with one byte for each weight and two bytes for each number in the notes.
+  One person. The token table is left out. One cube is one gigabyte.
+</Scene>
+
+The dark piles are the same for everybody. They are heavy, but forty people can share one reading of them. The yellow pile belongs to *you*, and it grows as you talk.
+
+Nearly every trick from here on is about one of those two piles.
+
+| | Attention | Feed-forward |
+| --- | --- | --- |
+| Its job | lets words read each other | works on each word alone |
+| In training it learns | where to look | what things mean, and facts |
+| While answering it | fetches from your conversation | adds what the model knows |
+| What it costs | notes for every token, growing ({LLAMA.notes(8192).toFixed(1)} GB for 8,000) | most of the weights ({LLAMA.feed.toFixed(0)} GB), always the same |
+| What helps | [the KV cache](/inference-3d/kv-cache), [paging](/inference-3d/gpu-memory), [cheaper attention](/inference-3d/cheaper-attention) | [quantization](/inference-3d/quantization), [batching](/inference-3d/continuous-batching), mixture of experts |
+
+<Check q="You tell a chatbot your name in the first message, and ten messages later it uses it. Which part did that? And has the model learned your name?">
+  Attention did it. It looked back and found your name in the text. The model has learned nothing: not one weight changed.
+  Open a new chat and it is gone, unless the app saved it and quietly put it into the prompt again.
+</Check>
+
+## To go deeper
+
+[How an LLM works](/notes/how-llms-work#training) shows the loss on real text. [This study](https://arxiv.org/abs/2506.01115) froze one part of the model at random values and trained the rest, which is another good way to ask who does what. My tiny model is [one short script](https://github.com/pratie/pratie.dev/blob/main/scripts/tiny_model.py), and it trains in under a minute on a laptop.

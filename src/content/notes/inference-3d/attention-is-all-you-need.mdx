@@ -4,14 +4,16 @@ short: The 2017 paper
 description: Eight researchers wanted better translation and ended up with the design behind nearly every language model. What problem were they solving, and which parts of their machine are still in use?
 date: 2026-12-26
 series: inference-3d
-chapter: 5
+chapter: 7
 prereqs:
-  - note: inference-3d/attention
-    why: Queries, keys and values. This chapter is about the machine built around them.
+  - note: inference-3d/feed-forward
+    why: The two halves of a layer. This chapter is about the machine they were made for.
 ---
 
 import Scene from '../../../components/figures/Scene.astro';
 import Check from '../../../components/Check.astro';
+
+You have seen both halves of a layer now. Where did this design come from?
 
 In 2017 eight people, most of them at Google, published a paper about translating English into German and French. They called it [Attention Is All You Need](https://arxiv.org/abs/1706.03762).
 
@@ -43,9 +45,9 @@ Its name is the **transformer**. It has two towers.
   The Spanish sentence is my own example.
 </Scene>
 
-Each floor does two kinds of work. In attention, the words read each other. Then comes a **feed-forward network**, where each word is processed on its own. It is a good way to remember what a layer is: first they talk, then each one thinks.
+You know what happens on each floor. Attention, where the words read each other, and then [feed-forward](/inference-3d/feed-forward), where each word is on its own.
 
-So attention is *not* all you need. The feed-forward parts hold most of the weights. What the title means is that you do not need the notebook.
+So is attention really *all* you need? No, and the paper never says so. Its own machine has a feed-forward block on every floor, and those blocks hold more weights than the attention does. What the title means is that you do not need the notebook.
 
 ## What is still there
 
@@ -53,7 +55,7 @@ Open up a model from this year and you will recognise a lot of it.
 
 **Kept:** queries, keys and values. Several heads. Attention followed by feed-forward, in a tall stack. The shortcut around each part, which adds the result to the vector instead of replacing it.
 
-**Changed:** the left tower is gone from nearly all chat models, and [the next chapter](/inference-3d/encoding-and-decoding) is about why. Positions are marked by [turning vectors](/inference-3d/embeddings#what-an-embedding-does-not-know) instead of adding waves to them. Heads [share or compress](/inference-3d/attention#the-bill) their keys and values. In the largest models each feed-forward part has become a crowd of specialists, called a **mixture of experts**, where each token visits only a few.
+**Changed:** the left tower is gone from nearly all chat models, and [the next chapter](/inference-3d/encoding-and-decoding) is about why. Positions are marked by [turning vectors](/inference-3d/embeddings#what-an-embedding-does-not-know) instead of adding waves to them. Heads [share or compress](/inference-3d/cheaper-attention#share-the-notes) their keys and values. In the largest models each feed-forward block is split into many smaller ones, a **mixture of experts**, and each token visits only a few.
 
 ## The part it did not fix
 

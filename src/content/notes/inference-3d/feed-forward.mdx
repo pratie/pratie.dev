@@ -1,0 +1,95 @@
+---
+title: What does a word do after it has listened?
+short: Feed-forward
+description: Attention lets a word collect things from the others. Then comes the part nobody talks about, where each word goes off alone and the model adds what it knows. Most of the weights are in there.
+date: 2026-12-26
+series: inference-3d
+chapter: 5
+prereqs:
+  - note: inference-3d/attention
+    why: This is the other half of a layer. It works on whatever attention brought back.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+import sky from '../../../data/gpt2/sky.json';
+
+export const pct = (x) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
+export const m = (x) => `${Math.round(x / 1e6)} million`;
+
+Attention gets all the fame. But a layer has a second half, and in GPT-2 that half holds twice as many weights as attention does. What are they all for?
+
+Take "The sky is" again. Attention has done its job. The word "is" looked back and found "sky", so its vector now carries something like "we are talking about the sky".
+
+Good. But nothing in those three words says that skies are blue. You know it from years of looking up. Where does the model keep that?
+
+Mostly in the part that comes next, the **feed-forward network**. You will also see it called the MLP or the FFN. All three names mean the same block.
+
+## A room full of specialists
+
+<Scene name="detectors">
+  Real GPT-2, reading "The sky is". The sixty detectors are neighbours in layer 9. Their heights show how strongly each one
+  answered, and the words are the ones this neuron makes more likely.
+</Scene>
+
+So three things happen to a word in there.
+
+**It is compared with thousands of patterns.** You know this sum already. Attention compares a query with a key by multiplying two lists and adding up. Here the vector is compared with a list of numbers that belongs to the neuron. The difference is that these patterns are not other words. They are weights. The model carries them everywhere.
+
+**Weak answers are silenced.** If a neuron hardly recognises anything, its answer is pushed to about zero. This small step is called the **activation function**, and it matters more than it looks. It is what lets the block say "only if". Without it, everything would just be added up.
+
+**The ones that fired add something.** Each neuron has a second list of numbers, the thing it wants to say. It gets added to the word's vector, louder if the match was better.
+
+A group of researchers described these layers as a [memory with keys and values](https://arxiv.org/abs/2012.14913). The key is what a neuron recognises, and the value is what it adds. I find that easier to hold on to than "multilayer perceptron".
+
+One warning. I went looking for a neuron that is easy to explain, and this one is unusually tidy. Many of them answer to several things that seem to have nothing to do with each other.
+
+## Watching a guess take shape
+
+A layer is attention, then feed-forward. GPT-2 has twelve of them. What if you stop after each one and ask, "what would you say now?"
+
+<Scene name="guesses">
+  Measured in GPT-2 on "The sky is". After every layer I read the vector of "is" as if it were the final one. The trick is
+  called the logit lens. Taller means more likely.
+</Scene>
+
+The guess is not made at the end. It grows. First the kind of word, then something about skies, then "blue".
+
+And you can see who did what. Before layer 11 the chance of "blue" is {pct(sky.lens[20].p)}. Attention in that layer takes it to {pct(sky.lens[21].p)}. Then feed-forward takes it to {pct(sky.lens[22].p)}.
+
+So did feed-forward find the answer? Only because attention had carried "sky" to the right place a few layers earlier. Neither could have done it alone.
+
+## Take one of them out
+
+You can check that. The model is only numbers, so let me switch a part off in every layer and see what is left.
+
+<Scene name="without">
+  Measured in GPT-2 on "The cat sat on the". The surprise is the loss over {sky.passage_tokens} tokens of a short text I
+  wrote. GPT-2 was trained with both parts, so removing one also confuses the other. Take it as a hint about their jobs, not
+  as a score for which matters more.
+</Scene>
+
+Without attention the model still writes something that fits after "the". It has simply forgotten there was a cat.
+
+Without feed-forward it can see the cat perfectly well, and has no idea what to do with one.
+
+That is the whole difference, and it fits in one line. **Attention moves things between words. Feed-forward works on each word alone, and adds what the model knows.** First they talk. Then each one thinks.
+
+## This is where the weight is
+
+GPT-2 has {m(sky.weights.attention)} weights in attention and {m(sky.weights.feed_forward)} in feed-forward. In Llama 3 70B the feed-forward parts are about four fifths of everything.
+
+Remember the film from [chapter 1](/inference-3d/the-whole-machine#the-one-thing-to-notice), the one that has to be read from memory for every token? Most of that film is feed-forward.
+
+So people have been looking for ways to read less of it. If every neuron is a specialist, and most of them stay quiet, why wake them all? The largest models today split the block into many smaller ones and send each token to only a few. That is a **mixture of experts**, and we will meet it [again later](/inference-3d/model-routing#a-router-inside-the-model).
+
+<Check q="Feed-forward never looks at another word. So how does it know that “is” belongs to the sky?">
+  Because attention already put it there. By the time the vector reaches feed-forward, a bit of “sky” has been mixed into
+  it. Feed-forward only ever sees one vector, but that vector has been listening.
+</Check>
+
+## To go deeper
+
+Can you find one single fact in all those weights? [One team](https://rome.baulab.info/) did. They changed a small set of feed-forward weights in the middle of a model, and from then on it believed the Eiffel Tower was in Rome. And [Build a GPT from scratch](/notes/gpt-from-scratch#the-mlp) has the whole block in a few lines of code.
+
+You now have both halves of a layer. Next: how did they learn all this, and which of them learned what?

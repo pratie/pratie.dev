@@ -4,7 +4,7 @@ short: Continuous batching
 description: Reading the weights is the slow part, so let many people share each reading. The trick is what to do when one of them finishes early.
 date: 2026-12-26
 series: inference-3d
-chapter: 9
+chapter: 12
 prereqs:
   - note: inference-3d/gpu-memory
     why: Everyone in a batch needs room for their conversation.
@@ -16,6 +16,8 @@ import batching from '../../../data/bench/batching.json';
 import { count } from '../../../lib/calcs';
 
 export const at = (n) => batching.find((b) => b.batch === n);
+
+The weights are [as small as they will go](/inference-3d/quantization), and they still have to be read from memory for every token. If you cannot make the trip shorter, can you at least take more people along?
 
 Think of a bus that drives across town with one passenger. Then drives back and does it again for the next one.
 

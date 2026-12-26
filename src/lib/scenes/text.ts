@@ -1,78 +1,116 @@
 /** Scenes about text becoming numbers: the whole path, tokenization, embeddings. */
-import { arc, ball, box, label, line, type Solid, type Tone } from '../solid';
+import { arc, ball, box, label, line, type Focus, type Solid, type Tone } from '../solid';
+import sky from '../../data/gpt2/sky.json';
 import space3d from '../../data/gpt2/space3d.json';
-import { n0, range, type Scene } from './types';
+import { guided, n0, range, type Scene } from './types';
 
 // ---------- the whole path from a question to one new word ----------
 
-const WORDS = ['The', 'sky', 'is'];
+export const WORDS = ['The', 'sky', 'is'];
 const IDS = [464, 6766, 318]; // GPT-2's real ids for "The", " sky" and " is"
-const SHAPES = [
+export const SHAPES = [
   [0.7, 0.3, 0.9, 0.45, 0.6],
   [0.35, 0.85, 0.5, 0.95, 0.25],
   [0.55, 0.4, 0.3, 0.7, 0.9],
 ];
-const NEXT: [string, number][] = [
-  ['blue', 1.7],
-  ['clear', 1.05],
-  ['the', 0.6],
-  ['falling', 0.35],
-];
+/** GPT-2's real scores for the word after "The sky is". */
+const NEXT = sky.lens[24].best as [string, number][];
+/** One of the 12 heads in layer 4, chosen because it looks hard at "sky". */
+const HEAD = sky.looks[3].best;
+/** Four of the twelve layers, one for each pair of plates in the picture, and GPT-2's best guess at that point. */
+const EARLY = [3, 6, 9, 11].map((layer) => ({ layer, word: (sky.lens[layer * 2].best[0][0] as string).trim() }));
+const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export const machine: Scene = {
-  alt: 'A machine seen from above. Words enter on the left, become numbers, pass through a row of tall plates, and one new word comes out on the right.',
+  alt: 'A machine seen from above. Words enter on the left, become numbers, and pass through a row of tall plates. One layer pulls apart to show words reading each other and then being worked on one by one. A new word comes out on the right.',
   camera: { yaw: 27, pitch: 27 },
-  pad: [16, 34, 26, 14],
-  shape: [0.52, 0.82],
-  steps: ['Text', 'Tokens', 'Numbers', 'Vectors', 'Layers', 'Scores', 'Pick', 'Again'],
+  pad: [18, 34, 26, 14],
+  shape: [0.52, 0.8],
+  steps: ['Text', 'Tokens', 'Numbers', 'Vectors', 'Attention', 'Feed-forward', 'More layers', 'Scores', 'Pick', 'Again'],
   build({ step }) {
     const solids: Solid[] = [];
+    const [TOKENS, NUMBERS, VECTORS, ATTEND, THINK, STACK, SCORES, PICK, AGAIN] = range(10).slice(1);
     const z = (i: number) => (i - 1) * 1.35;
-    const again = step === 7;
+    const open = step === ATTEND || step === THINK;
+    const again = step === AGAIN;
 
-    // the model: pairs of plates, there from the start because the weights never change
+    // The model. A layer is one plate that all the words share, then one block for each word on its own.
     range(4).forEach((layer) => {
-      const x = -0.55 + layer * 1.05;
-      const on = step === 4 || again;
-      solids.push(box(`attn${layer}`, [x, 0, 0], [0.2, 2, 4], on ? 'pen' : 'weight'));
-      solids.push(box(`mlp${layer}`, [x + 0.38, 0, 0], [0.34, 1.5, 4], 'weight'));
-      if (step >= 4) range(3).forEach((i) => solids.push(box(`kv${layer}${i}`, [x, 2, z(i)], [0.2, 0.3, 0.8], 'mark', { from: [x, 1.2, z(i)] })));
+      const x = -0.55 + layer * 1.05 + (open && layer > 0 ? 6.2 : 0);
+      const busy = step === STACK || again;
+      solids.push(box(`attn${layer}`, [x, 0, 0], [0.2, 2, 4], busy || (step === ATTEND && layer === 0) ? 'pen' : 'weight'));
+      range(3).forEach((i) => {
+        const at = x + 0.4 + (open && layer === 0 ? 3.05 : 0);
+        solids.push(box(`mlp${layer}${i}`, [at, 0, z(i)], [0.34, 1.35, 1.1], busy || (step === THINK && layer === 0) ? 'pen' : 'weight'));
+        if (step >= STACK || (open && layer === 0)) solids.push(box(`kv${layer}${i}`, [x, 2, z(i)], [0.2, 0.3, 0.8], 'mark', { from: [x, 1.2, z(i)] }));
+      });
     });
-    solids.push(label('model', [1.2, 0, 2], 'the model’s layers', { tone: 'soft', dy: 20 }));
+    if (!step || again) solids.push(label('model', [1.2, 0, 2], 'the model’s layers', { tone: 'soft', dy: 20 }));
 
-    if (step === 0) {
-      solids.push(box('text', [-3.6, 0, 0], [2.6, 0.4, 0.95], 'paper', { top: 'The sky is', size: 0.42 }));
-    } else {
+    // the words
+    if (step === 0) solids.push(box('text', [-3.6, 0, 0], [2.6, 0.4, 0.95], 'paper', { top: 'The sky is', size: 0.42 }));
+    else
       WORDS.forEach((word, i) => {
-        const at = step <= 2 || again ? -3.6 : -4.9;
-        solids.push(box(`tok${i}`, [at, 0, z(i)], [1.3, 0.4, 0.95], step === 2 ? 'pen' : 'paper', { top: step === 1 || again ? word : String(IDS[i]), size: 0.46, from: [-3.6, 0, 0] }));
-        if (step >= 3 && step <= 5)
-          SHAPES[i].forEach((h, k) => solids.push(box(`v${i}${k}`, [-3.8 + k * 0.46, 0, z(i)], [0.38, h * 0.75, 0.55], step === 3 ? 'pen' : 'paper', { from: [-4.9, 0, z(i)] })));
+        const at = step <= NUMBERS || again ? -3.6 : -4.9;
+        const numbered = step === NUMBERS || step === VECTORS;
+        solids.push(box(`tok${i}`, [at, 0, z(i)], [1.3, 0.4, 0.95], step === NUMBERS ? 'pen' : 'paper', { top: numbered ? String(IDS[i]) : word, size: 0.46, from: [-3.6, 0, 0] }));
+        if (step < VECTORS || step > STACK) return;
+        const start = step === THINK ? 0.15 : step === STACK ? 3.85 : -3.8;
+        SHAPES[i].forEach((h, k) => {
+          const x = start + k * 0.46;
+          const tall = h * 0.75;
+          solids.push(box(`v${i}${k}`, [x, 0, z(i)], [0.38, tall, 0.55], step === VECTORS || (step === ATTEND && i === 2) ? 'pen' : 'paper', { from: [-4.9, 0, z(i)] }));
+          // what "is" took from "sky" sits on top of what it already had
+          if (i === 2 && (step === THINK || step === STACK)) solids.push(box(`add${k}`, [x, tall, z(i)], [0.38, SHAPES[1][k] * HEAD[1] * 0.7, 0.55], 'mark', { from: [x, 1, z(1)] }));
+        });
+        if (step === THINK) solids.push(label(`lane${i}`, [3.15, 0.2, z(i)], word, { anchor: 'start', dx: 10, dy: 2, tone: 'soft' }));
+      });
+    if (step === ATTEND) {
+      [1, 0].forEach((i) => {
+        const at = i === 1 ? -2.2 : -3.4;
+        const rise = i === 1 ? 0.85 : 1.3;
+        solids.push(arc(`look${i}`, [at, 0.75, z(i)], [at, 0.6, z(2)], rise, 'mark', { arrow: true, weight: 1.2 + HEAD[i] * 7 }));
+        solids.push(label(`share${i}`, [at, 0.7 + rise, i === 1 ? 0.68 : 0], pct(HEAD[i]), { dy: -15, bold: i === 1 }));
       });
     }
+    if (step === STACK)
+      EARLY.forEach(({ word }, i) => solids.push(label(`early${i}`, [-0.35 + i * 1.05, 2.3, -1.6], `“${word}”`, { dy: i % 2 ? -34 : -16, bold: i === 3, tone: i === 3 ? 'pen' : 'ink' })));
 
-    if (step === 5 || step === 6)
-      NEXT.forEach(([word, h], i) => {
-        const won = step === 6 && i === 0;
-        solids.push(box(`next${i}`, [4.9, 0, (i - 1.5) * 1.05], [0.7, h, 0.7], won ? 'pen' : 'paper', { from: [4, 0, 0] }));
-        solids.push(label(`nextl${i}`, [5.3, 0.1, (i - 1.5) * 1.05], word, { anchor: 'start', dx: 8, bold: won, tone: won ? 'pen' : 'ink' }));
+    // out comes a score for every token, and one of them wins
+    if (step === SCORES || step === PICK)
+      NEXT.forEach(([token, p], i) => {
+        const won = step === PICK && token === ' blue';
+        solids.push(box(`next${i}`, [4.9, 0, (i - 1.5) * 1.05], [0.7, p * 12, 0.7], won ? 'pen' : 'paper', { from: [4.9, 0, z(2)] }));
+        solids.push(label(`nextl${i}`, [5.3, 0.1, (i - 1.5) * 1.05], `${token.trim()} ${pct(p)}`, { anchor: 'start', dx: 8, bold: won, tone: won ? 'pen' : 'ink' }));
       });
     if (again) {
-      solids.push(box('new', [-3.6, 0, z(3)], [1.3, 0.4, 0.95], 'pen', { top: 'blue', size: 0.46, from: [4.9, 1, -1.5] }));
-      solids.push(arc('back', [4.9, 0.4, 0.4], [-2.8, 0.45, z(3)], 1.9, 'ink', { arrow: true, weight: 1.5, dash: true }));
+      solids.push(box('new', [-3.6, 0, z(3)], [1.3, 0.4, 0.95], 'pen', { top: 'blue', size: 0.46, from: [4.9, 1, -0.5] }));
+      solids.push(arc('back', [4.4, 0.4, 0.4], [-2.8, 0.45, z(3)], 1.9, 'ink', { arrow: true, weight: 1.5, dash: true }));
     }
 
+    const focus: Record<number, Focus> = {
+      [TOKENS]: [[-5, 0, -2], [0.4, 1.4, 2]],
+      [NUMBERS]: [[-5, 0, -2], [0.4, 1.4, 2]],
+      [VECTORS]: [[-5.6, 0, -2], [0, 1.4, 2]],
+      [ATTEND]: [[-5.4, 0, -1.9], [-0.2, 2, 1.9]],
+      [THINK]: [[-0.7, 0, -1.9], [3.7, 1.9, 1.9]],
+      [STACK]: [[-0.9, 0, -2], [5.8, 2.6, 2]],
+      [SCORES]: [[1.4, 0, -2], [6.2, 2, 2]],
+      [PICK]: [[1.4, 0, -2], [6.2, 2, 2]],
+    };
     const say = [
       'You press enter. All the machine has is a line of text, and a model cannot do arithmetic on text.',
       'A tokenizer cuts the text into pieces, called tokens. Every piece comes from one fixed list.',
       'Each piece is swapped for its place in that list. “sky” is number 6,766 in GPT-2’s list. Now there are only numbers.',
       'Each number is looked up in a table and becomes a long row of numbers, a vector. The rest of the model only ever sees these.',
-      'The vectors pass through every layer. In each one, attention (blue) lets words read each other, then a second block works on each word alone. The yellow blocks are notes it keeps for later.',
-      'At the end, the last word’s vector is turned into one score for every token in the list. Four of them are shown.',
-      'One token is picked. This is the only moment a word gets chosen.',
-      'The new word joins the line and the machine runs again. The yellow notes mean the old words do not have to be worked out a second time.',
+      `Now a layer opens up. First comes attention, where words read each other. “is” has to find out what it is about, so it looks back. In one part of GPT-2, ${pct(HEAD[1])} of its attention lands on “sky”.`,
+      'What “is” took from “sky” is added to its own vector (yellow). Then comes the feed-forward part. Here no word sees another. Each one goes through alone, and picks up something the model learned in training.',
+      `Attention, then feed-forward, twelve times over in GPT-2. Ask it for its best guess along the way: after layer 3 it is “${EARLY[0].word}”, after layer 9 it is “${EARLY[2].word}”, and after layer 11 it is “${EARLY[3].word}”.`,
+      'At the end, the last word’s vector is turned into a score for every token in the list, all 50,257 of them. These are the four highest.',
+      'One token is picked, with some luck in it, so the highest score does not always win. This time it is “blue”. This is the only moment a word gets chosen.',
+      'The new word joins the line and the machine runs again. The yellow blocks on top are notes that attention kept, so the old words do not have to be worked out a second time.',
     ][step];
-    return { solids, say };
+    return { solids, say, focus: focus[step] };
   },
 };
 
@@ -258,12 +296,21 @@ const GROUPS = [...new Set(PTS.map((p) => p.cat))];
 const place = (p: number[]): [number, number, number] => [p[0] * 4.2, 1.9 + p[1] * 1.5, p[2] * 2.7];
 const START = PTS.findIndex((p) => p.t === ' Paris');
 
-export const space: Scene = {
+const word = (t: string) => PTS.findIndex((p) => p.t === ` ${t}`);
+
+export const space = guided({
   alt: 'Fifty words as balls floating in a room. Words of the same kind, such as days or cities, float close together.',
   camera: { yaw: 24, pitch: 18 },
   pad: [20, 26, 16, 26],
   shape: [0.62, 0.95],
   controls: [{ id: 'word', label: 'Word', value: START, options: PTS.map((p) => p.t.trim()) }],
+  tour: [
+    { name: 'A city', set: { word: START } },
+    { name: 'Its country', set: { word: word('France') }, say: 'Move to “France”. It floats close to the cities, but its two nearest neighbours are Germany and Italy. The model was never told that a country is a different kind of thing.' },
+    { name: 'A day', set: { word: word('Monday') }, say: 'The days sit in a tight bunch of their own. You can swap one for another in almost any sentence, and that is exactly what pulled them together.' },
+    { name: 'A colour', set: { word: word('blue') }, say: 'Here is “blue”, among the other colours. Notice what is not here: the sky. This table knows what kind of word “blue” is, and not when to say it. That takes the rest of the model.' },
+    { name: 'A trap', set: { word: word('Python') }, say: '“Python” sits with the programming languages, far from the animals. One drawer has to serve for the snake too. On the web, where GPT-2 learned, the language wins.' },
+  ],
   build(state) {
     const at = state.word ?? START;
     const word = PTS[at];
@@ -302,5 +349,5 @@ export const space: Scene = {
       ],
     };
   },
-};
+});
 

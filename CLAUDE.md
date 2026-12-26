@@ -22,6 +22,10 @@ Read these before changing anything:
   - `python scripts/gpt2_figures.py` writes `src/data/gpt2/*.json` (the basics note)
   - `uv run --with numpy --with scikit-learn scripts/gpt2_3d.py` writes `space3d.json` and `weights.json` for the
     3D scenes. It reads only the rows it needs of GPT-2 over the network, so it takes seconds and needs no torch.
+  - `uv run --with numpy --with huggingface_hub scripts/gpt2_layers.py` writes `src/data/gpt2/sky.json`: GPT-2 seen from
+    the inside on "The sky is" (guesses after each layer, neurons, parts switched off).
+  - `uv run --with autograd --with numpy scripts/tiny_model.py` trains 18 tiny models in half a minute and writes
+    `src/data/tiny.json`, for the chapter on training.
   - `python scripts/gpt_numpy.py` checks the NumPy GPT against GPT-2 (the from-scratch note)
   - `python scripts/inference_bench.py [part ...]` writes `src/data/bench/*.json` (the inference series).
     Timings are noisy when the laptop is busy. Run it with other programs closed. The parts `compute`
@@ -34,7 +38,9 @@ Read these before changing anything:
 - `src/content/notes/<series>/*.mdx`: chapters of a series, published at `/<series>/<file>`.
   A series also needs an entry in `src/data/series.ts` and a route folder under `src/pages/`
   (copy `src/pages/inference-engineering/`).
-- `inference-3d` is the beginner series: short chapters, one idea each, built around 3D scenes. The
+- `inference-3d` is the beginner series: short chapters, one idea each, built around 3D scenes, and meant to be
+  read from first to last. Each chapter picks up where the one before it stopped, so check both neighbours when you
+  move one. The page for the series also names a short path of five chapters (`core` in its `index.astro`). The
   `inference-engineering` series is the long version with measurements. Each 3D chapter links to it.
 - `src/components/NotePage.astro` renders any note. `Rail.astro` is the left rail on wide screens:
   every note on the site, with the current note's `##` sections nested under it.
@@ -105,9 +111,15 @@ notes read as one system.
     model's own numbers, `pen` is at work now, `mark` is kept or attended to, `warn` is waste or a mistake,
     `hl1` to `hl4` only tell groups apart, `ghost` is an empty place.
   - Give a solid the same `id` in two steps and it glides between them. Use `from` for where a new one starts.
+  - Every scene is a story you go through with Next; the owner likes that best. A scene driven by sliders gets there
+    with `guided({ ..., tour: [{ name, set, say }] })`: each stop moves the controls and says why it matters, and the
+    reader can take over at any time.
+  - Return `focus: [corner, corner]` from a step to move the camera in on part of the scene. Leave out labels that
+    would fall outside it.
   - Look at it with `node scripts/scene-sheet.mjs <folder> [scene ...] [--dark] [--phone] [--all-steps]`, which
     writes PNGs without a browser. `scene-test.mjs` fails on a label that is cut off or covers another at 340px.
-- `<Check q="...">answer</Check>` is a question with a folded answer. One near the end of each 3D chapter.
+- `<Check q="...">answer</Check>` is a question with a folded answer. One near the end of each 3D chapter. Opening it
+  ticks the chapter off on the series page, in the reader's own browser.
 - `src/content/notes/basics-playground.mdx` gathers one toy for each basic idea (tokens, embeddings,
   matrix multiplication, attention, position, sampling, prefill and decode, the KV cache). It reuses
   figures from the other notes and adds `MatmulFig`, `RopeFig` and `PhasesFig`. A new basic idea gets

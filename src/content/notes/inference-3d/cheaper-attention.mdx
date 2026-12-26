@@ -1,0 +1,73 @@
+---
+title: Do you really have to read every word again?
+short: Cheaper attention
+description: The weights got small, the seats are full, and now the biggest thing on the card is the notes that attention keeps. How few can you keep, and how few can you read?
+date: 2026-12-26
+series: inference-3d
+chapter: 13
+prereqs:
+  - note: inference-3d/kv-cache
+    why: This chapter is about making that cache smaller.
+  - note: inference-3d/continuous-batching
+    why: More people on one GPU means more notes, which is why this matters.
+---
+
+import Scene from '../../../components/figures/Scene.astro';
+import Check from '../../../components/Check.astro';
+
+Look at where we are. The weights have been [rounded down](/inference-3d/quantization) to a fraction of their size. Every [seat is taken](/inference-3d/continuous-batching). So what is the biggest thing left on the card?
+
+The yellow pile. The notes that attention keeps for every person, about every token they have ever sent.
+
+So far we have treated attention as something fixed, and tried to store its notes cleverly. Can we change attention itself?
+
+## The bill
+
+It has two parts, and they are easy to mix up.
+
+**Keeping.** For each token, every head in every layer stores a key and a value. That takes room.
+
+**Reading.** For each new token, all of those are read again. Every word looks at every earlier word. For 1,000 tokens that comes to about half a million pairs. For a million tokens it is about 500 billion pairs, in every layer, for every head.
+
+So there are two questions to ask. Can heads share their notes? And does a word need to read all of them?
+
+## Share the notes
+
+A layer has many heads, and in the 2017 design each one keeps its own keys and values. What happens if they share?
+
+<Scene name="heads">
+  A made-up small layer with 8 heads of 64 numbers each. The sizes are worked out from that.
+</Scene>
+
+For a long time **grouped-query attention** ([GQA](https://arxiv.org/abs/2305.13245)) was the normal choice, in Llama 3 and many others. DeepSeek went another way and stored one small compressed note for each word, which is **multi-head latent attention**, or MLA.
+
+Either way, nothing about the text is skipped. Every word is still there. It just takes up less room.
+
+## Read fewer words
+
+When you look something up in a long book you do not read it from page one. You check the index and open a few pages.
+
+<Scene name="sparse">
+  A sketch with 24 past words. Real models use blocks of thousands of tokens, and the picks are learned.
+</Scene>
+
+During 2026 this moved from papers into the models people use:
+
+- **Pick a few.** DeepSeek Sparse Attention arrived in late 2025 and spread to several other open models over the next year. A small cheap scorer chooses which earlier tokens deserve a proper read.
+- **Squash, then pick.** [DeepSeek-V4](https://huggingface.co/blog/deepseekv4) alternates two kinds of layer. One squashes every 4 tokens into 1 and picks among those. The other squashes 128 into 1 and reads all of them. The team reports that at a million tokens, each new token needs 27% of the computing and 10% of the cache of their previous model.
+- **Running summary.** Linear attention keeps a summary of fixed size instead of a list. [Kimi Linear](https://arxiv.org/abs/2510.26692) mixes three such layers with one layer of ordinary attention.
+
+## What you give up
+
+None of these is free. A summary can blur a detail, and a picker can miss the one line you needed. A [paper from November 2026](https://arxiv.org/abs/2611.39147) even proves limits on what picking a fixed number of tokens can do. So the open question is not "sparse or full". It is how many full layers you still need to keep the others honest.
+
+There is one more catch, and it is a practical one. You cannot switch most of this on yourself. Rounding weights or filling seats is something you do to a finished model. How attention reads is decided when the model is trained. So for you it is usually a question of *which model you pick*. If your users paste whole books into the chat, this is the line on the model card to look for.
+
+<Check q="Two models have the same number of weights. One uses grouped-query attention, the other gives every head its own notes. Which one can serve more people from the same GPU?">
+  The one with grouped queries. The weights take the same room in both, but each conversation needs a smaller cache, so more
+  of them fit. For one person with a short chat you might not notice any difference at all.
+</Check>
+
+## To go deeper
+
+[From GPT-2 to Kimi K3](/notes/gpt2-to-kimi-k3) follows how attention changed over seven years, one step at a time.

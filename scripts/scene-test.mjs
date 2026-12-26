@@ -26,11 +26,22 @@ function span(shape) {
 
 for (const [name, scene] of Object.entries(S.scenes)) {
   const controls = scene.controls ?? [];
-  const start = Object.fromEntries(controls.map((c) => [c.id, c.value]));
+  const { step: _, ...start } = S.begin(scene);
   const settings = [start];
   for (const c of controls) for (const value of c.options ? c.options.keys() : [c.min, (c.min + c.max) / 2, c.max]) settings.push({ ...start, [c.id]: value });
+  const stops = scene.tour ?? [];
+  for (const { name: stop, set = {}, say = '' } of stops) {
+    for (const [id, value] of Object.entries(set)) {
+      const c = controls.find((c) => c.id === id);
+      const ok = c && (c.options ? value in c.options : value >= c.min && value <= c.max && Number.isInteger((value - c.min) / (c.step ?? 1)));
+      if (!ok) problems.add(`${name}, stop "${stop}": the control "${id}" cannot be set to ${value}`);
+    }
+    if (/NaN|undefined|Infinity|—|\s\s/.test(say)) problems.add(`${name}, stop "${stop}": odd text "${say.slice(0, 120)}"`);
+    if (say.length > 330) problems.add(`${name}, stop "${stop}": ${say.length} letters is too much to read next to a picture`);
+    settings.push({ ...start, ...set });
+  }
   for (const setting of settings) {
-    for (let step = 0; step < (scene.steps?.length ?? 1); step++) {
+    for (let step = 0; step < (stops.length ? 1 : scene.steps?.length ?? 1); step++) {
       const where = `${name} step ${step} ${JSON.stringify(setting)}`;
       const picture = scene.build({ step, ...setting });
       const ids = picture.solids.map((s) => s.id);
@@ -39,7 +50,7 @@ for (const [name, scene] of Object.entries(S.scenes)) {
       if (!picture.say || /NaN|undefined|Infinity|—|\s\s/.test(words)) problems.add(`${where}: odd text "${words.slice(0, 120)}"`);
       for (const width of [760, 340]) {
         const height = Math.round(width * scene.shape[width < 520 ? 1 : 0]);
-        const shapes = S.draw(picture.solids, scene.camera, { width, height, points: S.reach(scene), pad: scene.pad });
+        const shapes = S.draw(picture.solids, scene.camera, { width, height, points: S.reach(scene), view: S.framing(scene.camera, S.reach(scene), picture.focus), pad: scene.pad });
         drawn++;
         if (/NaN|undefined|Infinity/.test(S.markup(shapes))) problems.add(`${where}: broken number in the drawing`);
         const labels = shapes.filter((s) => s.tag === 'text' && /\blabel\b/.test(s.attrs.class)).map(span);

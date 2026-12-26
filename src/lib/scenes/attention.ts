@@ -1,7 +1,7 @@
 /** Scenes about words reading each other: attention, its cheaper versions, the 2017 paper, encoders and decoders. */
 import { arc, box, label, line, type Solid } from '../solid';
 import attn from '../../data/gpt2/attn.json';
-import { n0, plural, range, type Scene } from './types';
+import { guided, n0, plural, range, type Scene } from './types';
 
 // ---------- query, key, value ----------
 
@@ -61,9 +61,10 @@ const NAMES: Record<string, [string, string]> = {
   '1.10': ['Layer 1, head 10', 'Attention spread almost evenly over everything so far. No towers, just low ground.'],
 };
 const HEADS = attn.heads.filter((h) => `${h.layer}.${h.head}` in NAMES);
+const headAt = (id: string) => HEADS.findIndex((h) => `${h.layer}.${h.head}` === id);
 const TOKENS = attn.tokens.map((t, i) => (i === 0 ? 'start' : t.trim()));
 
-export const skyline: Scene = {
+export const skyline = guided({
   alt: 'A triangular city of bars. Each row is a word reading, each column is a word being read, and the height is how much attention it gets.',
   camera: { yaw: 36, pitch: 38 },
   pad: [10, 30, 16, 14],
@@ -71,6 +72,13 @@ export const skyline: Scene = {
   controls: [
     { id: 'head', label: 'Attention head', value: 0, options: HEADS.map((h) => NAMES[`${h.layer}.${h.head}`][0]) },
     { id: 'row', label: 'Word that is reading', value: 11, min: 1, max: 11 },
+  ],
+  tour: [
+    { name: 'One row', set: { head: headAt('9.8'), row: 7 }, say: 'Look only at the yellow row. It is the word “located”, reading everything up to itself. The taller the bar, the more attention that word gets.' },
+    { name: 'A useful habit', set: { head: headAt('9.8'), row: 11 }, say: 'Now “of”, at the end of “the city of”. A place is about to be needed, and this head looks back at the pieces of “Eiffel Tower”. That is where the answer is hiding.' },
+    { name: 'One step back', set: { head: headAt('4.11'), row: 11 }, say: 'Another head, another habit. Every word looks at the one just before it and at nothing else. The skyline is a single diagonal wall.' },
+    { name: 'What mattered', set: { head: headAt('2.9'), row: 8 }, say: 'This one mostly points at the last word that carried meaning: “Tower”, then “located”, then “city”.' },
+    { name: 'No opinion', set: { head: headAt('1.10'), row: 11 }, say: 'And some heads spread their attention over everything so far. No towers, just low ground. 144 heads like these four work in GPT-2 at the same time.' },
   ],
   build(state) {
     const head = HEADS[state.head ?? 0];
@@ -92,7 +100,7 @@ export const skyline: Scene = {
       ],
     };
   },
-};
+});
 
 // ---------- sharing keys and values between heads ----------
 

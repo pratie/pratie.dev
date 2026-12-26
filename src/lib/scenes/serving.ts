@@ -2,7 +2,7 @@
 import { arc, box, label, line, type Solid, type Tone } from '../solid';
 import specData from '../../data/bench/spec.json';
 import weightData from '../../data/gpt2/weights.json';
-import { n0, n1, plural, range, type Scene } from './types';
+import { guided, n0, n1, plural, range, type Scene } from './types';
 
 // ---------- seats on a bus: static and continuous batching ----------
 
@@ -31,7 +31,7 @@ export function schedule(continuous: boolean) {
   });
 }
 
-export const batch: Scene = {
+export const batch = guided({
   alt: 'Four seats, with time running to the right. In static batching red gaps appear behind short answers. In continuous batching the next request takes the seat at once.',
   camera: { yaw: 20, pitch: 36 },
   pad: [16, 44, 24, 14],
@@ -39,6 +39,13 @@ export const batch: Scene = {
   controls: [
     { id: 'mode', label: 'Who gets a free seat?', value: 0, options: ['Nobody, until all four are done', 'The next in line, straight away'] },
     { id: 'time', label: 'Steps of the model so far', value: 14, min: 1, max: 14 },
+  ],
+  tour: [
+    { name: 'All aboard', set: { mode: 0, time: 2 }, say: 'Four requests take the four seats and start together. Each step of the model writes one token for every seat. After two steps, C already has its whole answer.' },
+    { name: 'Waiting for B', set: { mode: 0, time: 8 }, say: 'C is done, then A, then D. But nobody new may sit down until B is finished too. The red places are being driven around empty.' },
+    { name: 'Second bus', set: { mode: 0, time: 14 }, say: 'Only now do E, F, G and H get their turn, and the same thing happens again. Eight answers, 14 steps, and a third of the seats wasted.' },
+    { name: 'New rule', set: { mode: 1, time: 3 }, say: 'Start over with one new rule: a free seat goes to the next in line, on the very next step. C finishes after two steps, and E is already sitting there in the third.' },
+    { name: 'All done', set: { mode: 1, time: 11 }, say: 'The same eight requests, done after 11 steps instead of 14. The only gaps are at the very end, when nobody is left in line.' },
   ],
   build({ mode = 0, time = 14 }) {
     const solids: Solid[] = [];
@@ -77,7 +84,7 @@ export const batch: Scene = {
       ],
     };
   },
-};
+});
 
 // ---------- speculative decoding, replayed from a real run ----------
 
@@ -191,7 +198,7 @@ export function rounded(bits: number, perRow: boolean): number[][] {
   });
 }
 
-export const round: Scene = {
+export const round = guided({
   alt: 'Ninety-six real weights from GPT-2 as bars, blue for positive and red for negative. With fewer bits the bars snap to a few fixed heights and small ones vanish.',
   camera: { yaw: 28, pitch: 34 },
   pad: [14, 14, 14, 14],
@@ -200,6 +207,13 @@ export const round: Scene = {
   controls: [
     { id: 'depth', label: 'Bits for each weight', value: 2, options: ['32, as published', '8', '4', '3', '2'] },
     { id: 'scale', label: 'Ruler', value: 0, options: ['One for all 96 weights', 'One for each row'] },
+  ],
+  tour: [
+    { name: 'As published', set: { depth: 0, scale: 0 } },
+    { name: '8 bits', set: { depth: 1, scale: 0 } },
+    { name: '4 bits', set: { depth: 2, scale: 0 } },
+    { name: '2 bits', set: { depth: 4, scale: 0 } },
+    { name: 'A finer ruler', set: { depth: 2, scale: 1 }, say: 'Back to 4 bits, with one change: every row now has its own ruler. One very large weight can only spoil its own row, so the others keep more of their shape. Same number of bits, smaller miss.' },
   ],
   build({ depth = 2, scale = 0 }) {
     const bits = DEPTHS[depth];
@@ -229,7 +243,7 @@ export const round: Scene = {
       ],
     };
   },
-};
+});
 
 // ---------- what the bits are spent on ----------
 
@@ -295,7 +309,7 @@ export function routed(plan: number, bar: number) {
   });
 }
 
-export const route: Scene = {
+export const route = guided({
   alt: 'Two platforms, a low one for the small model and a tall one for the large model. Twenty-four questions stand on one or the other. Red ones got a wrong answer.',
   camera: { yaw: 24, pitch: 34 },
   pad: [16, 14, 24, 14],
@@ -304,6 +318,13 @@ export const route: Scene = {
   controls: [
     { id: 'plan', label: 'Who answers?', value: 2, options: ['The large model, always', 'The small model, always', 'A router picks first', 'Small first, large if unsure'] },
     { id: 'bar', label: 'Send up when harder than', value: 50, min: 10, max: 95, step: 5, unit: 'out of 100' },
+  ],
+  tour: [
+    { name: 'Always large', set: { plan: 0, bar: 50 } },
+    { name: 'Always small', set: { plan: 1, bar: 50 } },
+    { name: 'A router', set: { plan: 2, bar: 50 } },
+    { name: 'A careful router', set: { plan: 2, bar: 35 }, say: 'The same router, told to send questions up sooner. Fewer hard ones slip through, and more easy ones cost ten times what they had to. You are choosing which mistake you prefer.' },
+    { name: 'Small first', set: { plan: 3, bar: 50 } },
   ],
   build({ plan = 2, bar = 50 }) {
     const solids: Solid[] = [box('small', [-3, 0, 0], [5, 0.3, 3.9], 'weight'), box('large', [3, 0, 0], [5, 1.5, 3.9], 'weight')];
@@ -329,6 +350,85 @@ export const route: Scene = {
         ['Good answers', `${right} of 24`],
         ['Cost, against always large', `${Math.round(cost * 100)}%`],
       ],
+    };
+  },
+});
+
+// ---------- the whole trip through a server ----------
+
+const LANES = [
+  { id: 'A', tone: 'hl1' as Tone, notes: 5 },
+  { id: 'B', tone: 'hl2' as Tone, notes: 3 },
+  { id: 'C', tone: 'hl4' as Tone, notes: 6 },
+];
+
+export const server: Scene = {
+  alt: 'A server seen from above. A question comes in on the left, is sent to one of two machines, takes a free lane beside three other people, gets an answer, and leaves its notes on a shelf.',
+  camera: { yaw: 24, pitch: 34 },
+  pad: [16, 16, 26, 16],
+  shape: [0.56, 0.74],
+  steps: ['Press enter', 'Route', 'Tokens', 'Reuse', 'Read', 'Write together', 'Guess ahead', 'Finish'],
+  build({ step }) {
+    const [ENTER, ROUTE, TOKENS, REUSE, READ, WRITE, AHEAD, FINISH] = range(8);
+    const solids: Solid[] = [];
+    const lane = (i: number) => (i - 1.5) * 1.12;
+    const slot = (k: number) => -0.55 + k * 0.62;
+    const mine = lane(3);
+
+    // two copies of the same model; the front one still holds notes that fit this question
+    solids.push(box('gpu', [1.1, 0, 0], [8.2, 0.16, 4.9], 'hl3'), box('w', [-2.1, 0.16, 0], [1.3, 1.5, 4.3], step === WRITE || step === AHEAD ? 'pen' : 'weight', { front: 'weights', size: 0.28 }));
+    solids.push(box('gpu2', [1.1, 0, -5], [8.2, 0.16, 2.6], 'hl3'), box('w2', [-2.1, 0.16, -5], [1.3, 1.5, 2.2], 'weight'));
+    solids.push(box('ram', [7.4, 0, 0], [2.6, 0.5, 4.9], 'paper'));
+
+    LANES.forEach((l, i) => {
+      const extra = Math.max(0, step - READ); // everyone writes one more token at every step from here on
+      range(l.notes + (step >= WRITE ? extra : 0)).forEach((k) => {
+        const newest = step >= WRITE && k === l.notes + extra - 1;
+        solids.push(box(`${l.id}${k}`, [slot(k), 0.16, lane(i)], [0.54, 0.5, 0.8], newest ? 'pen' : l.tone, { top: k === 0 ? l.id : undefined, size: 0.4 }));
+      });
+    });
+
+    // the app's own instruction is the same for everyone, so its notes are there before you arrive
+    if (step < REUSE) range(3).forEach((k) => solids.push(box(`s${k}`, [slot(k), 0.16, mine], [0.54, 0.5, 0.8], 'mark')));
+    const at: [number, number, number] = step === ENTER ? [-7.4, 0, mine] : [-5.2, 0, mine];
+    if (step <= ROUTE) solids.push(box('ask', at, [2.2, 0.4, 0.9], 'paper', { top: 'you', size: 0.42 }));
+    if (step === ROUTE) solids.push(arc('go', [-4.1, 0.5, mine], [-0.6, 0.3, mine], 0.9, 'ink', { arrow: true, weight: 2 }), line('no', [[-5.2, 0.4, mine - 0.5], [-3.1, 0.2, -4.6]], 'soft', { dash: true, weight: 1.2 }));
+    const cut = [0, 1, 2, 3, 4, 5];
+    if (step === TOKENS) cut.forEach((k) => solids.push(box(`y${k}`, [-7.2 + k * 0.62, 0, mine], [0.54, 0.4, 0.8], 'paper', { from: [-5.2, 0, mine] })));
+    if (step >= REUSE && step < FINISH)
+      cut.forEach((k) => {
+        const known = k < 3;
+        if (step === REUSE && !known) solids.push(box(`y${k}`, [-7.2 + k * 0.62, 0, mine], [0.54, 0.4, 0.8], 'paper'));
+        else solids.push(box(known ? `s${k}` : `y${k}`, [slot(k), 0.16, mine], [0.54, 0.5, 0.8], step === READ && !known ? 'pen' : 'mark'));
+        if (step === REUSE && known) solids.push(box(`y${k}`, [-7.2 + k * 0.62, 0, mine], [0.54, 0.4, 0.8], 'ghost'));
+      });
+    if (step === REUSE) solids.push(arc('same', [-6.6, 0.5, mine], [slot(1), 0.75, mine], 1.6, 'mark', { arrow: true, weight: 3 }));
+    if (step === WRITE) solids.push(box('y6', [slot(6), 0.16, mine], [0.54, 0.5, 0.8], 'pen', { from: [-1.4, 1, mine] }));
+    if (step === AHEAD) {
+      solids.push(box('y6', [slot(6), 0.16, mine], [0.54, 0.5, 0.8], 'mark'));
+      [7, 8].forEach((k) => solids.push(box(`y${k}`, [slot(k), 0.16, mine], [0.54, 0.5, 0.8], 'pen', { from: [slot(k), 1.4, mine] })));
+    }
+    if (step === FINISH) {
+      range(9).forEach((k) => solids.push(box(k < 3 ? `s${k}` : `y${k}`, [6.7 + (k % 3) * 0.68, 0.5, 0.4 + Math.floor(k / 3) * 0.85], [0.54, 0.5, 0.74], 'mark')));
+      solids.push(box('answer', [-7, 0, mine], [2.6, 0.4, 0.9], 'pen', { top: 'the answer', size: 0.36, from: [slot(8), 0.6, mine] }));
+      range(2).forEach((k) => solids.push(box(`D${k}`, [slot(k), 0.16, mine], [0.54, 0.5, 0.8], 'hl2', { top: k ? undefined : 'D', size: 0.4, from: [-5, 0.4, mine] })));
+    }
+    if (step === ENTER || step === ROUTE || step === FINISH) solids.push(label('lram', [7.4, 0, 2.45], 'slower memory', { dy: 16, tone: 'soft' }), label('lgpu', [1.1, 0, 2.45], 'one GPU', { dy: 16, tone: 'soft' }));
+
+    return {
+      solids,
+      focus: step === TOKENS || step === REUSE ? [[-7.6, 0, -1.2], [3.6, 0.8, 2.45]] : step >= READ && step < FINISH ? [[-2.8, 0, -2.45], [5.2, 1, 2.45]] : undefined,
+      say: [
+        'You press enter again. This time you know what is behind the button. A GPU with a model on it, three other people already talking to it, and room for one more.',
+        'A router looks at the question first. There are two copies of this model. The front one works for the same app as yours, so it already holds some notes you can use (yellow). You are sent there.',
+        'The text is cut into tokens. The fewer there are, the less there is to do.',
+        'The first half of your prompt is the app’s own instruction, the same for everybody. Its keys and values are already there, so nobody works them out again.',
+        'The rest of the prompt is read in one go, or in a few pieces if it is long, so that A, B and C do not have to wait. Now the notes for your chat are complete.',
+        'The weights are read from memory once, and all four of you get your next token out of it. In every layer, attention reads the notes and feed-forward adds what the model knows.',
+        'If a word is easy, a small helper has already guessed it, and the large model only has to agree. Two tokens for the price of one.',
+        'Done. Your notes move to slower memory, in case you write back. Your lane is free, and D is already sitting in it.',
+      ][step],
+      facts: [['The idea at work', ['one token, one trip through the weights', 'model routing', 'tokenization', 'prefix caching', 'prefill, and chunking it', 'continuous batching', 'speculative decoding', 'paging and moving the cache'][step]]],
     };
   },
 };

@@ -1,5 +1,7 @@
 ---
 // One question to answer before moving on. The answer stays folded until it is asked for.
+// Opening it counts as finishing the chapter: the series page shows a tick. That is kept in the
+// reader's own browser and goes nowhere else.
 interface Props {
   q: string;
 }
@@ -43,3 +45,18 @@ const { q } = Astro.props;
     margin-bottom: 0;
   }
 </style>
+
+<script>
+  document.querySelectorAll<HTMLDetailsElement>('.check').forEach((check) =>
+    check.addEventListener('toggle', () => {
+      if (!check.open) return;
+      try {
+        const done = new Set<string>(JSON.parse(localStorage.getItem('chapters-done') ?? '[]'));
+        done.add(location.pathname.replace(/\/$/, ''));
+        localStorage.setItem('chapters-done', JSON.stringify([...done]));
+      } catch {
+        // private browsing, or storage switched off: there is just no tick
+      }
+    }),
+  );
+</script>

@@ -24,7 +24,7 @@ This is worth asking for a reason that surprises people. Rounding is not mainly 
 
 ## Try it on real weights
 
-These are 96 real weights from the middle of GPT-2. Turn the bits down and watch.
+These are 96 real weights from the middle of GPT-2. Go down from 32 bits to 2, and watch.
 
 <Scene name="round">
   Real weights from layer 5 of GPT-2. The height is the size of the weight; blue is positive and red is negative. The rounding
@@ -35,7 +35,7 @@ At 8 bits you can hardly see a change. At 4 bits the bars start to look like sta
 
 This is **quantization**. Pick a small set of allowed values, and move every weight to the nearest one. The gap between two neighbouring values is set by the **scale**.
 
-Now switch the ruler from "one for all" to "one for each row". The average miss gets smaller, with the same number of bits. Why? With one ruler, a single very large weight stretches the scale for everybody, and all the small ones get flattened. Give each small group its own ruler, and a troublemaker can only hurt its neighbours. Most of the clever work in this field is some version of that idea.
+The last step goes back to 4 bits and changes the ruler, from one for all to one for each row. The average miss gets smaller, with the same number of bits. Why? With one ruler, a single very large weight stretches the scale for everybody, and all the small ones get flattened. Give each small group its own ruler, and a troublemaker can only hurt its neighbours. Most of the clever work in this field is some version of that idea.
 
 ## Does the model still work?
 

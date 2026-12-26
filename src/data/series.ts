@@ -9,7 +9,7 @@ export const SERIES: Record<string, Series> = {
   'inference-3d': {
     title: 'Inference in 3D',
     blurb:
-      'How a language model works and how people make it fast, from a phone to a data centre. Fourteen short chapters, each built around pictures you can turn, step through and break.',
+      'How a language model works and how people make it fast, from a phone to a data centre. Eighteen short chapters, each built around pictures you can turn, step through and break.',
   },
   'inference-engineering': {
     title: 'Inference Engineering',

@@ -4,7 +4,7 @@ short: Every device
 description: A Raspberry Pi, a phone, a laptop, a gaming card, a data centre chip and a processor the size of a dinner plate can all run a language model. One small sum tells you how fast each can go.
 date: 2026-12-26
 series: inference-3d
-chapter: 13
+chapter: 16
 prereqs:
   - note: inference-3d/encoding-and-decoding
     why: Reading a prompt and writing an answer need different things from a chip.
@@ -56,7 +56,7 @@ The sum above is about writing. Reading your prompt is limited by [calculation i
   assume they stay the same at other lengths, which is only roughly true. Blue is reading and yellow is writing.
 </Scene>
 
-Try a long prompt with a short answer, then the reverse. With the starting numbers, the MacBook finishes before the RTX 4090. The 4090 is the stronger chip, and it reads faster. But for this small model the MacBook *writes* faster, and most of the time goes on writing. Set 8,000 to read and 10 to write, and the 4090 wins.
+With the starting numbers, the MacBook finishes before the RTX 4090. The 4090 is the stronger chip, and it reads faster. But for this small model the MacBook *writes* faster, and most of the time goes on writing. Give them a long document and ask for one line, and the 4090 wins.
 
 So "which device is faster?" is not a complete question. Faster at what?
 

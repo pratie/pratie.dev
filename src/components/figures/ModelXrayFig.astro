@@ -1,0 +1,1103 @@
+---
+import Figure from './Figure.astro';
+import {
+  HARDWARE_PROFILES,
+  PRECISION_INFO,
+  PRESETS,
+  decodeConfigFields,
+  estimateMemory,
+  fmtBytes,
+  fmtCount,
+  fmtPct,
+  parseModelConfig,
+  stageDescription,
+} from '../../lib/model-config';
+
+const initialPreset = PRESETS[0];
+const initialModel = parseModelConfig(initialPreset.config, initialPreset.name, initialPreset.source);
+const initialStage = stageDescription(initialModel, 'state');
+const initialMem = estimateMemory(initialModel, 'bf16', 4096);
+const initialDecoded = decodeConfigFields(initialModel);
+const initialCompare = parseModelConfig(PRESETS[1].config, PRESETS[1].name, PRESETS[1].source);
+
+const paramRows = [
+  { label: 'Embeddings', count: initialModel.params.embeddings, pct: initialModel.params.embeddings / initialModel.params.total },
+  { label: 'Attention', count: initialModel.params.attention, pct: initialModel.params.attention / initialModel.params.total },
+  { label: 'Feed-forward', count: initialModel.params.ffn, pct: initialModel.params.ffn / initialModel.params.total },
+  { label: 'LM head', count: initialModel.params.lmHead, pct: initialModel.params.lmHead / initialModel.params.total },
+];
+---
+
+<Figure wide>
+  <fig-xray>
+    <div class="xray-bar">
+      <div class="fig-controls" role="group" aria-label="Model presets">
+        {PRESETS.map((p, i) => (
+          <button
+            class="btn"
+            type="button"
+            data-preset={p.id}
+            aria-pressed={i === 0 ? 'true' : 'false'}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <label class="btn xray-upload">
+        Upload JSON files
+        <input
+          type="file"
+          accept=".json,application/json"
+          multiple
+          data-file-input
+          class="sr-only"
+        />
+      </label>
+    </div>
+
+    <div class="sheet xray-drop" data-dropzone>
+      <div class="fig-row">
+        <div>
+          <strong data-model-name>{initialModel.name}</strong>
+          <span class="xray-arch" data-model-arch> · {initialModel.architecture}</span>
+        </div>
+        <span class="fig-label" data-model-total>{fmtCount(initialModel.params.total)} params</span>
+      </div>
+      <p class="fig-note xray-source" data-model-source>
+        {initialPreset.blurb} Drop any Hugging Face <code>config.json</code>, <code>tokenizer_config.json</code>, <code>generation_config.json</code>, or <code>vocab.json</code> here to inspect it locally in your browser.
+      </p>
+      <p class="fig-label xray-loaded" data-loaded-files>
+        Loaded: preset config + {initialPreset.specialTokens.length} special tokens
+      </p>
+    </div>
+
+    <div class="sheet xray-blueprint">
+      <div class="fig-row">
+        <p class="fig-label">Architecture blueprint: click a stage to inspect its dimensions</p>
+        <p class="fig-label" data-gqa-badge>
+          {initialModel.numAttentionHeads}Q / {initialModel.numKvHeads}KV ({initialModel.gqaRatio}:1 GQA) · {initialModel.numLayers} layers
+        </p>
+      </div>
+
+      <div class="xray-flow" role="group" aria-label="Model architecture stages">
+        <button class="xray-node" type="button" data-stage="vocab" aria-pressed="false">
+          <span class="xray-node-title">Vocab</span>
+          <span class="xray-node-dim" data-dim-vocab>{initialModel.vocabSize.toLocaleString()}</span>
+        </button>
+        <span class="xray-arrow" aria-hidden="true">→</span>
+        <button class="xray-node" type="button" data-stage="embed" aria-pressed="false">
+          <span class="xray-node-title">Embed</span>
+          <span class="xray-node-dim" data-dim-embed>{fmtCount(initialModel.params.embeddings)}</span>
+        </button>
+        <span class="xray-arrow" aria-hidden="true">→</span>
+
+        <div class="xray-block-frame">
+          <span class="xray-block-tag" data-dim-layers>×{initialModel.numLayers} blocks</span>
+          <div class="xray-block-inner">
+            <button class="xray-node is-state" type="button" data-stage="state" aria-pressed="true">
+              <span class="xray-node-title">Internal state</span>
+              <span class="xray-node-dim" data-dim-state>d = {initialModel.hiddenSize}</span>
+            </button>
+            <div class="xray-sub-row">
+              <button class="xray-node" type="button" data-stage="attention" aria-pressed="false">
+                <span class="xray-node-title" data-title-attn>Attention</span>
+                <span class="xray-node-dim" data-dim-attn>{initialModel.numAttentionHeads}Q/{initialModel.numKvHeads}KV</span>
+              </button>
+              <span class="xray-plus" aria-hidden="true">+</span>
+              <button class="xray-node" type="button" data-stage="ffn" aria-pressed="false">
+                <span class="xray-node-title">FFN ({initialModel.activation})</span>
+                <span class="xray-node-dim" data-dim-ffn>{initialModel.intermediateSize}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <span class="xray-arrow" aria-hidden="true">→</span>
+        <button class="xray-node" type="button" data-stage="output" aria-pressed="false">
+          <span class="xray-node-title">LM head</span>
+          <span class="xray-node-dim" data-dim-output>{initialModel.tieWordEmbeddings ? 'tied' : fmtCount(initialModel.params.lmHead)}</span>
+        </button>
+      </div>
+
+      <div class="xray-gqa-strip" data-gqa-diagram aria-label="Attention head grouping">
+        <svg viewBox="0 0 420 58" class="xray-svg" role="img" aria-label="Query heads mapped to key-value heads">
+          <g data-svg-gqa></g>
+        </svg>
+      </div>
+
+      <div class="xray-stage-detail" data-stage-detail>
+        <div class="fig-row">
+          <strong data-stage-title>{initialStage.title}</strong>
+          <span class="fig-label" data-stage-dims>{initialStage.dims}</span>
+        </div>
+        <p class="fig-note" data-stage-body>{initialStage.body}</p>
+      </div>
+    </div>
+
+    <div class="xray-split">
+      <div class="sheet">
+        <p class="fig-label">Where the parameters live (0–100% of total weights)</p>
+        <div class="bars xray-bars" data-param-bars>
+          {paramRows.map((r) => (
+            <div class="bar-row">
+              <span class="name">{r.label}</span>
+              <span class="bar-track"><span class="bar-fill" style={`--p:${r.pct.toFixed(4)}`}></span></span>
+              <span class="pct">{fmtPct(r.pct)}</span>
+            </div>
+          ))}
+        </div>
+        <p class="fig-label xray-param-foot" data-param-foot>
+          Total {fmtCount(initialModel.params.total)} · Embeddings {fmtCount(initialModel.params.embeddings)} · Attention {fmtCount(initialModel.params.attention)} · FFN {fmtCount(initialModel.params.ffn)}
+        </p>
+      </div>
+
+      <div class="sheet">
+        <p class="fig-label">Memory &amp; context window simulator</p>
+        <div class="fig-controls xray-mini-controls" role="group" aria-label="Weight precision">
+          {(Object.keys(PRECISION_INFO) as (keyof typeof PRECISION_INFO)[]).map((key) => (
+            <button
+              class="btn"
+              type="button"
+              data-precision={key}
+              aria-pressed={key === 'bf16' ? 'true' : 'false'}
+            >
+              {PRECISION_INFO[key].label}
+            </button>
+          ))}
+        </div>
+
+        <label class="slider xray-slider">
+          <span>Context</span>
+          <input
+            type="range"
+            min="512"
+            max={initialModel.maxContext}
+            step="512"
+            value="4096"
+            data-context-slider
+          />
+          <output data-context-out>4,096</output>
+        </label>
+
+        <div class="fig-controls xray-mini-controls" role="group" aria-label="Target machine">
+          {HARDWARE_PROFILES.map((hw, idx) => (
+            <button
+              class="btn"
+              type="button"
+              data-hw={hw.id}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+            >
+              {hw.label}
+            </button>
+          ))}
+        </div>
+
+        <div class="xray-mem-grid" data-mem-stats>
+          <div><span class="fig-label">Weights</span><strong data-mem-weights>{fmtBytes(initialMem.weightsBytes)}</strong></div>
+          <div><span class="fig-label">KV cache</span><strong data-mem-kv>{fmtBytes(initialMem.kvTotalBytes)}</strong></div>
+          <div><span class="fig-label">KV / token</span><strong data-mem-kvtok>{fmtBytes(initialMem.kvPerTokenBytes)}</strong></div>
+          <div><span class="fig-label">Est. total</span><strong data-mem-total>{fmtBytes(initialMem.totalBytes)}</strong></div>
+        </div>
+        <p class="fig-note xray-verdict" data-verdict>
+          Fits comfortably on an 8 GB laptop ({fmtBytes(initialMem.totalBytes)} estimated vs. 6.2 GB usable RAM).
+        </p>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="fig-row">
+        <div class="fig-controls" role="tablist" aria-label="Inspector views">
+          <button class="btn" type="button" role="tab" data-tab="config" aria-selected="true" aria-pressed="true">Config decoded</button>
+          <button class="btn" type="button" role="tab" data-tab="tokens" aria-selected="false" aria-pressed="false">Special tokens &amp; vocab</button>
+          <button class="btn" type="button" role="tab" data-tab="compare" aria-selected="false" aria-pressed="false">Compare models</button>
+        </div>
+        <input
+          class="field-input xray-search"
+          type="text"
+          placeholder="Filter keys or search vocab..."
+          aria-label="Filter config keys or search uploaded vocabulary"
+          data-filter-input
+        />
+      </div>
+
+      <div class="xray-tab-panel" data-panel="config">
+        <div class="xray-table-wrap">
+          <table class="xray-table">
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Value</th>
+                <th>What it means</th>
+              </tr>
+            </thead>
+            <tbody data-config-rows>
+              {initialDecoded.slice(0, 12).map((row) => (
+                <tr>
+                  <td><code>{row.key}</code></td>
+                  <td>{row.value}</td>
+                  <td class="xray-meaning">{row.meaning}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="xray-tab-panel" data-panel="tokens" hidden>
+        <p class="fig-label">Control &amp; special tokens</p>
+        <div class="xray-token-list" data-special-tokens>
+          {initialPreset.specialTokens.map((t, i) => (
+            <div class="xray-token-item">
+              <span class={`tok c${i % 5}`}>{t.content}</span>
+              <span class="fig-label">#{t.id}</span>
+              <span class="xray-meaning">{t.role}</span>
+            </div>
+          ))}
+        </div>
+        <div class="xray-vocab-box" data-vocab-box>
+          <p class="fig-note">
+            Upload a model’s <code>vocab.json</code> above to inspect token length distribution, character composition, and search all token IDs locally in your browser.
+          </p>
+        </div>
+      </div>
+
+      <div class="xray-tab-panel" data-panel="compare" hidden>
+        <div class="fig-controls xray-compare-picker">
+          <span class="fig-label">Compare active model against:</span>
+          <select class="field-input xray-select" aria-label="Comparison model" data-compare-select>
+            {PRESETS.map((p, i) => (
+              <option value={p.id} selected={i === 1}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+        <div class="xray-table-wrap">
+          <table class="xray-table">
+            <thead>
+              <tr>
+                <th>Property</th>
+                <th data-cmp-a-head>{initialModel.name}</th>
+                <th data-cmp-b-head>{initialCompare.name}</th>
+              </tr>
+            </thead>
+            <tbody data-compare-rows>
+              <tr>
+                <td>Total parameters</td>
+                <td>{fmtCount(initialModel.params.total)}</td>
+                <td>{fmtCount(initialCompare.params.total)}</td>
+              </tr>
+              <tr>
+                <td>Vocabulary size</td>
+                <td>{initialModel.vocabSize.toLocaleString()}</td>
+                <td>{initialCompare.vocabSize.toLocaleString()}</td>
+              </tr>
+              <tr>
+                <td>Max context</td>
+                <td>{initialModel.maxContext.toLocaleString()}</td>
+                <td>{initialCompare.maxContext.toLocaleString()}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </fig-xray>
+
+  <Fragment slot="caption">
+    <strong>Real model configs, parsed in your browser.</strong> Built-in presets use exact published parameters (starting with your local <code>Qwen/Qwen3-0.6B</code>); dropping any <code>config.json</code>, <code>tokenizer_config.json</code>, or <code>vocab.json</code> stays 100% on your machine.
+  </Fragment>
+</Figure>
+
+<style>
+  fig-xray {
+    display: grid;
+    gap: 1rem;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .xray-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .xray-upload {
+    display: inline-flex;
+    align-items: center;
+    border-style: dashed;
+    border-color: var(--pen);
+    color: var(--pen);
+  }
+  .xray-drop.is-dragover {
+    border-color: var(--pen);
+    background: var(--pen-wash);
+  }
+  .xray-arch {
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+  }
+  .xray-source {
+    margin-top: 0.45rem;
+  }
+  .xray-loaded {
+    margin-top: 0.45rem;
+  }
+  .xray-blueprint {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .xray-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0;
+  }
+  .xray-arrow,
+  .xray-plus {
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    user-select: none;
+  }
+  .xray-node {
+    display: grid;
+    gap: 0.12rem;
+    text-align: left;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--field);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .xray-node:hover {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+  }
+  .xray-node[aria-pressed='true'] {
+    background: var(--pen-wash);
+    border-color: var(--pen);
+    box-shadow: inset 0 0 0 1px var(--pen);
+  }
+  .xray-node.is-state {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+  }
+  .xray-node.is-state[aria-pressed='true'] {
+    background: var(--mark-wash);
+    border-color: var(--pen);
+    box-shadow: inset 0 0 0 1px var(--pen);
+  }
+  .xray-node-title {
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .xray-node-dim {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+  .xray-block-frame {
+    position: relative;
+    padding: 0.65rem;
+    border: 1px dashed var(--ink-2);
+    border-radius: 8px;
+    background: var(--paper);
+    display: grid;
+    gap: 0.45rem;
+  }
+  .xray-block-tag {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+  .xray-block-inner {
+    display: grid;
+    gap: 0.45rem;
+  }
+  .xray-sub-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .xray-gqa-strip {
+    border-top: 1px dashed var(--rule);
+    padding-top: 0.6rem;
+  }
+  .xray-svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    height: auto;
+  }
+  .xray-stage-detail {
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--rule);
+    display: grid;
+    gap: 0.35rem;
+  }
+  .xray-split {
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 46rem) {
+    .xray-split {
+      grid-template-columns: 1fr 1.15fr;
+      align-items: start;
+    }
+  }
+  .xray-bars {
+    margin-top: 0.75rem;
+  }
+  .xray-param-foot {
+    margin-top: 0.85rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--rule);
+  }
+  .xray-mini-controls {
+    margin-top: 0.65rem;
+  }
+  .xray-slider {
+    margin-top: 0.75rem;
+    grid-template-columns: minmax(4.5rem, auto) minmax(5rem, 1fr) 4.25rem;
+  }
+  .xray-mem-grid {
+    margin-top: 0.85rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--rule);
+  }
+  .xray-mem-grid > div {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .xray-verdict {
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--rule);
+  }
+  .xray-verdict.is-warn {
+    color: var(--warn);
+  }
+  .xray-search {
+    max-width: 16rem;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8125rem;
+  }
+  .xray-tab-panel {
+    margin-top: 0.9rem;
+  }
+  .xray-table-wrap {
+    overflow-x: auto;
+  }
+  .xray-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+  }
+  .xray-table th,
+  .xray-table td {
+    padding: 0.45rem 0.6rem 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: top;
+  }
+  .xray-table th {
+    font-weight: 700;
+    border-bottom-color: var(--ink-2);
+    color: var(--ink-2);
+    font-size: 0.75rem;
+  }
+  .xray-meaning {
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  .xray-token-list {
+    margin-top: 0.65rem;
+    display: grid;
+    gap: 0.45rem;
+  }
+  .xray-token-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .xray-vocab-box {
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+    display: grid;
+    gap: 0.65rem;
+  }
+  .xray-compare-picker {
+    margin-bottom: 0.75rem;
+  }
+  .xray-select {
+    width: auto;
+    min-height: 2.25rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8125rem;
+  }
+</style>
+
+<script>
+  import {
+    HARDWARE_PROFILES,
+    PRESETS,
+    analyzeVocabJson,
+    decodeConfigFields,
+    estimateMemory,
+    extractSpecialTokens,
+    fmtBytes,
+    fmtCount,
+    fmtPct,
+    parseModelConfig,
+    stageDescription,
+    type ParsedModel,
+    type PrecisionKey,
+    type RawModelConfig,
+    type SpecialTokenInfo,
+  } from '../../lib/model-config';
+
+  type StageKey = 'vocab' | 'embed' | 'attention' | 'ffn' | 'state' | 'output';
+
+  class FigXray extends HTMLElement {
+    private model: ParsedModel = parseModelConfig(PRESETS[0].config, PRESETS[0].name, PRESETS[0].source);
+    private blurb = PRESETS[0].blurb;
+    private specialTokens: SpecialTokenInfo[] = [...PRESETS[0].specialTokens];
+    private vocabRaw: Record<string, unknown> | null = null;
+    private loadedList: string[] = ['preset config', `${PRESETS[0].specialTokens.length} special tokens`];
+
+    private stage: StageKey = 'state';
+    private precision: PrecisionKey = 'bf16';
+    private hwId: string = HARDWARE_PROFILES[0].id;
+    private contextLen = 4096;
+    private activeTab: 'config' | 'tokens' | 'compare' = 'config';
+    private filterText = '';
+    private compareId: string = PRESETS[1].id;
+
+    connectedCallback() {
+      this.bindEvents();
+      this.render();
+    }
+
+    private bindEvents() {
+      this.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = PRESETS.find((p) => p.id === btn.dataset.preset);
+          if (!preset) return;
+          this.model = parseModelConfig(preset.config, preset.name, preset.source);
+          this.blurb = preset.blurb;
+          this.specialTokens = [...preset.specialTokens];
+          this.vocabRaw = null;
+          this.loadedList = ['preset config', `${preset.specialTokens.length} special tokens`];
+          this.contextLen = Math.min(4096, this.model.maxContext);
+          this.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn)),
+          );
+          this.render();
+        });
+      });
+
+      this.querySelectorAll<HTMLButtonElement>('[data-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.stage as StageKey | undefined;
+          if (!next) return;
+          this.stage = next;
+          this.renderStage();
+        });
+      });
+
+      this.querySelectorAll<HTMLButtonElement>('[data-precision]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.precision as PrecisionKey | undefined;
+          if (!p) return;
+          this.precision = p;
+          this.renderMemory();
+        });
+      });
+
+      this.querySelectorAll<HTMLButtonElement>('[data-hw]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.hw;
+          if (!id) return;
+          this.hwId = id;
+          this.renderMemory();
+        });
+      });
+
+      const slider = this.querySelector<HTMLInputElement>('[data-context-slider]');
+      slider?.addEventListener('input', () => {
+        this.contextLen = Number(slider.value);
+        this.renderMemory();
+      });
+
+      this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab as 'config' | 'tokens' | 'compare' | undefined;
+          if (!tab) return;
+          this.activeTab = tab;
+          this.renderTabs();
+        });
+      });
+
+      const filterInput = this.querySelector<HTMLInputElement>('[data-filter-input]');
+      filterInput?.addEventListener('input', () => {
+        this.filterText = filterInput.value;
+        this.renderConfigTable();
+        this.renderTokensPanel();
+      });
+
+      const compareSelect = this.querySelector<HTMLSelectElement>('[data-compare-select]');
+      compareSelect?.addEventListener('input', () => {
+        this.compareId = compareSelect.value;
+        this.renderCompare();
+      });
+
+      const fileInput = this.querySelector<HTMLInputElement>('[data-file-input]');
+      fileInput?.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files.length > 0) {
+          void this.handleFiles(fileInput.files);
+        }
+      });
+
+      const dropzone = this.querySelector<HTMLElement>('[data-dropzone]');
+      dropzone?.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('is-dragover');
+      });
+      dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
+      dropzone?.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('is-dragover');
+        if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+          void this.handleFiles(e.dataTransfer.files);
+        }
+      });
+
+      // Allow LiveStateFig to push the live backend's real config.json into the X-ray
+      window.addEventListener('xray:load-config', ((event: CustomEvent) => {
+        const detail = event.detail as {
+          name?: string;
+          config?: RawModelConfig;
+          tokenizer_config?: Record<string, unknown>;
+        };
+        if (!detail?.config) return;
+        this.model = parseModelConfig(
+          detail.config,
+          detail.name || 'Live backend model',
+          'Fetched live from Python state backend',
+        );
+        this.blurb = 'Loaded directly from your running Python backend.';
+        if (detail.tokenizer_config) {
+          this.specialTokens = extractSpecialTokens(detail.tokenizer_config);
+        }
+        this.loadedList = ['live backend config.json'];
+        this.contextLen = Math.min(4096, this.model.maxContext);
+        this.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) =>
+          b.setAttribute('aria-pressed', 'false'),
+        );
+        this.render();
+      }) as EventListener);
+    }
+
+    private async handleFiles(fileList: FileList) {
+      const files = Array.from(fileList);
+      const loaded: string[] = [];
+      for (const file of files) {
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text) as Record<string, unknown>;
+          const lower = file.name.toLowerCase();
+
+          if (
+            lower.includes('tokenizer_config') ||
+            'added_tokens_decoder' in parsed
+          ) {
+            const tokens = extractSpecialTokens(parsed);
+            if (tokens.length > 0) this.specialTokens = tokens;
+            loaded.push(`${file.name} (${tokens.length} special tokens)`);
+          } else if (
+            lower.includes('generation_config') ||
+            ('do_sample' in parsed && !('hidden_size' in parsed) && !('vocab_size' in parsed))
+          ) {
+            this.model.raw = { ...this.model.raw, ...parsed };
+            loaded.push(file.name);
+          } else if (
+            lower === 'vocab.json' ||
+            (Object.keys(parsed).length > 1000 && typeof Object.values(parsed)[0] === 'number')
+          ) {
+            this.vocabRaw = parsed;
+            loaded.push(`${file.name} (${Object.keys(parsed).length.toLocaleString()} tokens)`);
+            this.activeTab = 'tokens';
+          } else {
+            const label =
+              (Array.isArray(parsed.architectures) && String(parsed.architectures[0])) ||
+              file.name.replace(/\.json$/i, '');
+            this.model = parseModelConfig(parsed as RawModelConfig, label, `Uploaded ${file.name}`);
+            this.blurb = `Parsed locally from ${file.name}.`;
+            this.contextLen = Math.min(4096, this.model.maxContext);
+            this.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) =>
+              b.setAttribute('aria-pressed', 'false'),
+            );
+            loaded.push(file.name);
+          }
+        } catch {
+          loaded.push(`${file.name} (invalid JSON)`);
+        }
+      }
+      if (loaded.length > 0) this.loadedList = loaded;
+      this.render();
+    }
+
+    private setText(selector: string, value: string) {
+      const el = this.querySelector(selector);
+      if (el) el.textContent = value;
+    }
+
+    private render() {
+      const m = this.model;
+      this.setText('[data-model-name]', m.name);
+      this.setText('[data-model-arch]', ` · ${m.architecture}`);
+      this.setText('[data-model-total]', `${fmtCount(m.params.total)} params`);
+      this.setText(
+        '[data-model-source]',
+        `${this.blurb} Drop any Hugging Face config.json, tokenizer_config.json, generation_config.json, or vocab.json here to inspect it locally.`,
+      );
+      this.setText('[data-loaded-files]', `Loaded: ${this.loadedList.join(' · ')}`);
+
+      this.setText(
+        '[data-gqa-badge]',
+        m.hybridLinearLayers > 0
+          ? `${m.hybridLinearLayers} DeltaNet + ${m.fullAttentionLayers} Full Attn · ${m.numLayers} layers`
+          : `${m.numAttentionHeads}Q / ${m.numKvHeads}KV (${m.gqaRatio}:1 GQA) · ${m.numLayers} layers`,
+      );
+      this.setText('[data-dim-vocab]', m.vocabSize.toLocaleString('en-US'));
+      this.setText('[data-dim-embed]', fmtCount(m.params.embeddings));
+      this.setText('[data-dim-layers]', `×${m.numLayers} blocks`);
+      this.setText('[data-dim-state]', `d = ${m.hiddenSize}`);
+      this.setText('[data-title-attn]', m.hybridLinearLayers > 0 ? 'Hybrid Attn' : 'Attention');
+      this.setText('[data-dim-attn]', `${m.numAttentionHeads}Q/${m.numKvHeads}KV`);
+      this.setText('[data-dim-ffn]', m.intermediateSize.toLocaleString('en-US'));
+      this.setText('[data-dim-output]', m.tieWordEmbeddings ? 'tied' : fmtCount(m.params.lmHead));
+
+      this.renderGqaSvg();
+      this.renderStage();
+      this.renderParamBars();
+      this.renderMemory();
+      this.renderTabs();
+      this.renderConfigTable();
+      this.renderTokensPanel();
+      this.renderCompare();
+    }
+
+    private renderGqaSvg() {
+      const group = this.querySelector('[data-svg-gqa]');
+      if (!group) return;
+      const m = this.model;
+      const qCount = Math.min(m.numAttentionHeads, 16);
+      const kvCount = Math.min(m.numKvHeads, 8);
+      const svgNS = 'http://www.w3.org/2000/svg';
+      group.replaceChildren();
+
+      const addEl = (tag: string, attrs: Record<string, string | number>, text?: string) => {
+        const el = document.createElementNS(svgNS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+        if (text !== undefined) el.textContent = text;
+        group.appendChild(el);
+      };
+
+      const startX = 62;
+      const width = 340;
+      const qStep = qCount > 1 ? width / (qCount - 1) : 0;
+      const kvStep = kvCount > 1 ? width / (kvCount - 1) : 0;
+
+      addEl('text', { x: 0, y: 15, fill: 'var(--ink-2)', 'font-size': 10 }, `Q (${m.numAttentionHeads})`);
+      addEl('text', { x: 0, y: 49, fill: 'var(--ink-2)', 'font-size': 10 }, `KV (${m.numKvHeads})`);
+
+      for (let q = 0; q < qCount; q++) {
+        const qx = startX + q * qStep;
+        const kvIdx = Math.min(kvCount - 1, Math.floor((q * kvCount) / qCount));
+        const kvx = kvCount > 1 ? startX + kvIdx * kvStep : startX + width / 2;
+        addEl('line', {
+          x1: qx.toFixed(1),
+          y1: 18,
+          x2: kvx.toFixed(1),
+          y2: 40,
+          stroke: 'var(--rule)',
+          'stroke-width': 1,
+        });
+        addEl('circle', { cx: qx.toFixed(1), cy: 13, r: 4, fill: 'var(--pen)' });
+      }
+
+      for (let k = 0; k < kvCount; k++) {
+        const kvx = kvCount > 1 ? startX + k * kvStep : startX + width / 2;
+        addEl('rect', {
+          x: (kvx - 5).toFixed(1),
+          y: 40,
+          width: 10,
+          height: 10,
+          rx: 2,
+          fill: 'var(--mark)',
+          stroke: 'var(--ink)',
+          'stroke-width': 1,
+        });
+      }
+    }
+
+    private renderStage() {
+      this.querySelectorAll<HTMLButtonElement>('[data-stage]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.stage === this.stage)),
+      );
+      const info = stageDescription(this.model, this.stage);
+      this.setText('[data-stage-title]', info.title);
+      this.setText('[data-stage-dims]', info.dims);
+      this.setText('[data-stage-body]', info.body);
+    }
+
+    private renderParamBars() {
+      const container = this.querySelector('[data-param-bars]');
+      if (!container) return;
+      const p = this.model.params;
+      const rows = [
+        { label: 'Embeddings', pct: p.embeddings / p.total, pick: this.stage === 'embed' || this.stage === 'vocab' },
+        { label: 'Attention', pct: p.attention / p.total, pick: this.stage === 'attention' },
+        { label: 'Feed-forward', pct: p.ffn / p.total, pick: this.stage === 'ffn' },
+        { label: this.model.tieWordEmbeddings ? 'LM head (tied)' : 'LM head', pct: p.lmHead / p.total, pick: this.stage === 'output' },
+      ];
+      container.replaceChildren(
+        ...rows.map((r) => {
+          const row = document.createElement('div');
+          row.className = r.pick ? 'bar-row is-picked' : 'bar-row';
+          row.innerHTML = `<span class="name"></span><span class="bar-track"><span class="bar-fill" style="--p:${r.pct.toFixed(4)}"></span></span><span class="pct"></span>`;
+          row.querySelector('.name')!.textContent = r.label;
+          row.querySelector('.pct')!.textContent = fmtPct(r.pct);
+          return row;
+        }),
+      );
+      this.setText(
+        '[data-param-foot]',
+        `Total ${fmtCount(p.total)} · Embeddings ${fmtCount(p.embeddings)} · Attention ${fmtCount(p.attention)} · FFN ${fmtCount(p.ffn)}`,
+      );
+    }
+
+    private renderMemory() {
+      this.querySelectorAll<HTMLButtonElement>('[data-precision]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.precision === this.precision)),
+      );
+      this.querySelectorAll<HTMLButtonElement>('[data-hw]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.hw === this.hwId)),
+      );
+
+      const slider = this.querySelector<HTMLInputElement>('[data-context-slider]');
+      if (slider) {
+        slider.min = String(Math.min(512, this.model.maxContext));
+        slider.max = String(this.model.maxContext);
+        slider.step = this.model.maxContext > 65536 ? '2048' : '512';
+        this.contextLen = Math.min(this.contextLen, this.model.maxContext);
+        slider.value = String(this.contextLen);
+      }
+      this.setText('[data-context-out]', this.contextLen.toLocaleString('en-US'));
+
+      const mem = estimateMemory(this.model, this.precision, this.contextLen);
+      this.setText('[data-mem-weights]', fmtBytes(mem.weightsBytes));
+      this.setText('[data-mem-kv]', fmtBytes(mem.kvTotalBytes + mem.recurrentStateBytes));
+      this.setText('[data-mem-kvtok]', fmtBytes(mem.kvPerTokenBytes));
+      this.setText('[data-mem-total]', fmtBytes(mem.totalBytes));
+
+      const hw = HARDWARE_PROFILES.find((h) => h.id === this.hwId) ?? HARDWARE_PROFILES[0];
+      const totalGb = mem.totalBytes / 1024 ** 3;
+      const verdictEl = this.querySelector('[data-verdict]');
+      if (verdictEl) {
+        const fits = totalGb <= hw.usableGb;
+        verdictEl.classList.toggle('is-warn', !fits);
+        const recurrentNote =
+          mem.recurrentStateBytes > 0
+            ? ` Includes ${fmtBytes(mem.recurrentStateBytes)} fixed recurrent DeltaNet state.`
+            : '';
+        verdictEl.textContent = fits
+          ? `Fits on ${hw.label} (${fmtBytes(mem.totalBytes)} vs. ${hw.usableGb} GB usable RAM).${recurrentNote}`
+          : `Too large for ${hw.label} (${fmtBytes(mem.totalBytes)} vs. ${hw.usableGb} GB usable RAM). Try INT4 or shorter context.${recurrentNote}`;
+      }
+    }
+
+    private renderTabs() {
+      this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
+        const active = btn.dataset.tab === this.activeTab;
+        btn.setAttribute('aria-selected', String(active));
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      this.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== this.activeTab;
+      });
+    }
+
+    private renderConfigTable() {
+      const tbody = this.querySelector('[data-config-rows]');
+      if (!tbody) return;
+      const q = this.filterText.trim().toLowerCase();
+      const rows = decodeConfigFields(this.model).filter(
+        (r) => !q || r.key.toLowerCase().includes(q) || r.meaning.toLowerCase().includes(q),
+      );
+      tbody.replaceChildren(
+        ...rows.map((r) => {
+          const tr = document.createElement('tr');
+          const tdKey = document.createElement('td');
+          const code = document.createElement('code');
+          code.textContent = r.key;
+          tdKey.appendChild(code);
+
+          const tdVal = document.createElement('td');
+          tdVal.textContent = r.value;
+
+          const tdMean = document.createElement('td');
+          tdMean.className = 'xray-meaning';
+          tdMean.textContent = r.meaning;
+
+          tr.append(tdKey, tdVal, tdMean);
+          return tr;
+        }),
+      );
+    }
+
+    private renderTokensPanel() {
+      const list = this.querySelector('[data-special-tokens]');
+      if (list) {
+        const q = this.filterText.trim().toLowerCase();
+        const filtered = this.specialTokens.filter(
+          (t) =>
+            !q ||
+            t.content.toLowerCase().includes(q) ||
+            t.role.toLowerCase().includes(q) ||
+            String(t.id).includes(q),
+        );
+        if (filtered.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'fig-label';
+          p.textContent = 'No matching special tokens found.';
+          list.replaceChildren(p);
+        } else {
+          list.replaceChildren(
+            ...filtered.map((t, i) => {
+              const item = document.createElement('div');
+              item.className = 'xray-token-item';
+
+              const chip = document.createElement('span');
+              chip.className = `tok c${i % 5}`;
+              chip.textContent = t.content;
+
+              const id = document.createElement('span');
+              id.className = 'fig-label';
+              id.textContent = `#${t.id}`;
+
+              const role = document.createElement('span');
+              role.className = 'xray-meaning';
+              role.textContent = t.role;
+
+              item.append(chip, id, role);
+              return item;
+            }),
+          );
+        }
+      }
+
+      const vocabBox = this.querySelector('[data-vocab-box]');
+      if (!vocabBox) return;
+      if (!this.vocabRaw) {
+        vocabBox.innerHTML =
+          '<p class="fig-note">Upload a model’s <code>vocab.json</code> above to inspect token length distribution, character composition, and search all token IDs locally in your browser.</p>';
+        return;
+      }
+
+      const summary = analyzeVocabJson(this.vocabRaw, this.filterText);
+      const wrap = document.createElement('div');
+      wrap.style.display = 'grid';
+      wrap.style.gap = '0.75rem';
+
+      const head = document.createElement('p');
+      head.className = 'fig-label';
+      head.textContent = `Uploaded vocab.json: ${summary.totalTokens.toLocaleString('en-US')} tokens · avg length ${summary.avgCharLength} chars · longest ${summary.maxCharLength} chars`;
+      wrap.appendChild(head);
+
+      const bars = document.createElement('div');
+      bars.className = 'bars';
+      for (const cat of summary.categories) {
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        row.innerHTML = `<span class="name"></span><span class="bar-track"><span class="bar-fill" style="--p:${cat.pct.toFixed(4)}"></span></span><span class="pct"></span>`;
+        row.querySelector('.name')!.textContent = cat.label;
+        row.querySelector('.pct')!.textContent = fmtPct(cat.pct);
+        bars.appendChild(row);
+      }
+      wrap.appendChild(bars);
+
+      const chipRow = document.createElement('div');
+      chipRow.className = 'toks';
+      for (let i = 0; i < summary.samples.length; i++) {
+        const s = summary.samples[i];
+        const chip = document.createElement('span');
+        chip.className = `tok c${i % 5}`;
+        chip.title = `Token ID #${s.id}`;
+        chip.textContent = `${s.token.replace(/^ /, '·')} (${s.id})`;
+        chipRow.appendChild(chip);
+      }
+      wrap.appendChild(chipRow);
+      vocabBox.replaceChildren(wrap);
+    }
+
+    private renderCompare() {
+      const otherPreset = PRESETS.find((p) => p.id === this.compareId) ?? PRESETS[1];
+      const a = this.model;
+      const b = parseModelConfig(otherPreset.config, otherPreset.name, otherPreset.source);
+      const memA = estimateMemory(a, this.precision, Math.min(4096, a.maxContext));
+      const memB = estimateMemory(b, this.precision, Math.min(4096, b.maxContext));
+
+      this.setText('[data-cmp-a-head]', a.name);
+      this.setText('[data-cmp-b-head]', b.name);
+
+      const tbody = this.querySelector('[data-compare-rows]');
+      if (!tbody) return;
+      const rows = [
+        ['Total parameters', fmtCount(a.params.total), fmtCount(b.params.total)],
+        ['Vocabulary size', a.vocabSize.toLocaleString('en-US'), b.vocabSize.toLocaleString('en-US')],
+        ['Vocab weight share', fmtPct(a.params.embeddings / a.params.total), fmtPct(b.params.embeddings / b.params.total)],
+        ['Max context', a.maxContext.toLocaleString('en-US'), b.maxContext.toLocaleString('en-US')],
+        ['Layers × hidden size', `${a.numLayers} × ${a.hiddenSize}`, `${b.numLayers} × ${b.hiddenSize}`],
+        ['Attention (Q / KV)', `${a.numAttentionHeads}Q / ${a.numKvHeads}KV (${a.gqaRatio}:1)`, `${b.numAttentionHeads}Q / ${b.numKvHeads}KV (${b.gqaRatio}:1)`],
+        ['KV cache / token', fmtBytes(memA.kvPerTokenBytes), fmtBytes(memB.kvPerTokenBytes)],
+        [`Est. RAM @ 4K (${this.precision.toUpperCase()})`, fmtBytes(memA.totalBytes), fmtBytes(memB.totalBytes)],
+      ];
+
+      tbody.replaceChildren(
+        ...rows.map(([label, va, vb]) => {
+          const tr = document.createElement('tr');
+          for (const text of [label, va, vb]) {
+            const td = document.createElement('td');
+            td.textContent = text;
+            tr.appendChild(td);
+          }
+          return tr;
+        }),
+      );
+    }
+  }
+
+  if (!customElements.get('fig-xray')) {
+    customElements.define('fig-xray', FigXray);
+  }
+</script>

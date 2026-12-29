@@ -1,0 +1,67 @@
+---
+import Base from '../layouts/Base.astro';
+import LabRail from '../components/LabRail.astro';
+import ModelXrayFig from '../components/figures/ModelXrayFig.astro';
+import LiveStateFig from '../components/figures/LiveStateFig.astro';
+---
+
+<Base
+  title="Inference engine"
+  description="Upload any Hugging Face config.json, tokenizer_config.json, or vocab.json to see the model's layers, memory footprint, and internal state, or connect a live Qwen backend."
+>
+  <LabRail slot="rail" />
+  <div class="col">
+    <section class="hello">
+      <h1>Inference engine</h1>
+      <p class="lede">
+        Every open-weights language model ships with a handful of quiet JSON files. Drop them here to turn raw numbers like <code>vocab_size</code>, <code>num_key_value_heads</code>, and <code>max_position_embeddings</code> into a blueprint you can poke at.
+      </p>
+    </section>
+
+    <div class="prose ie-body">
+      <h2 id="xray">What is inside a model’s JSON files?</h2>
+      <p>
+        Before PyTorch loads a single gigabyte of weights, it reads <code>config.json</code> to learn the exact shape of the machine: how many tokens sit in the dictionary, how wide the internal state vector is, how many layers refine it, and how much memory the KV cache will claim as your prompt grows.
+      </p>
+      <p>
+        Pick a preset below (starting with <code>Qwen/Qwen3-0.6B</code> and the hybrid Gated DeltaNet <code>Qwen3.5-0.8B</code>), or drag and drop any model’s <code>config.json</code>, <code>tokenizer_config.json</code>, <code>generation_config.json</code>, or <code>vocab.json</code> straight into the panel. Everything parses locally in your browser with no server needed.
+      </p>
+    </div>
+
+    <ModelXrayFig />
+
+    <div class="prose ie-body">
+      <h2 id="live-state">Probing and steering the internal state live</h2>
+      <p>
+        A static config tells you the highway’s width (<code>hidden_size = 1024</code> on Qwen3-0.6B across 28 layers). To see what moves down that highway, you need a forward hook on the running model.
+      </p>
+      <p>
+        Without a backend running, the panel below displays a real recorded run from Qwen3-0.6B on CPU. When you want to run your own prompts, inspect per-layer residual norms and Logit Lens guesses, or test post-prompt state steering without touching a single weight, start <code>python server.py</code> locally (or deploy the same server to Railway) and point the URL field at it.
+      </p>
+    </div>
+
+    <LiveStateFig />
+
+    <div class="prose ie-body">
+      <h2 id="run-backend">Running the optional Python backend</h2>
+      <p>
+        Keep <code>pratie.dev</code> static on Vercel and run the Python state server only when you want live hooks:
+      </p>
+      <pre><code>cd ~/Documents/apps/qwen-state-lab
+source .venv/bin/activate
+python server.py   # listens on http://localhost:8765</code></pre>
+      <p>
+        To host the same backend on Railway so you can probe from any device, deploy the <code>qwen-state-lab</code> folder with its included <code>Dockerfile</code> (set <code>MODEL_ID=Qwen/Qwen3-0.6B</code> and <code>DTYPE=bfloat16</code> for ~1.8 GB RAM), then paste your <code>https://*.up.railway.app</code> URL into the box above.
+      </p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .ie-body {
+    margin-top: 2.75rem;
+  }
+  .ie-body h2:first-child {
+    margin-top: 0;
+  }
+</style>

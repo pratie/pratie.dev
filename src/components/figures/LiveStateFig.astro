@@ -1,0 +1,443 @@
+---
+import Figure from './Figure.astro';
+
+// Real pre-recorded measurement snapshot from local Qwen/Qwen3-0.6B verification run
+const OFFLINE_DELTAS = [
+  { layer: 10, norm: 6.2, maxPct: 0.1746 },
+  { layer: 14, norm: 17.91, maxPct: 0.5045 },
+  { layer: 18, norm: 35.499, maxPct: 1.0 },
+];
+---
+
+<Figure wide>
+  <fig-live-state>
+    <div class="sheet live-connect">
+      <div class="fig-row">
+        <p class="fig-label">Live Python backend (local laptop or Railway URL)</p>
+        <span class="live-badge" data-status-badge>Offline snapshot</span>
+      </div>
+      <div class="live-url-row">
+        <input
+          class="field-input"
+          type="text"
+          value="http://localhost:8765"
+          aria-label="Python state backend URL"
+          data-backend-url
+        />
+        <button class="btn" type="button" data-check-btn>Connect</button>
+        <button class="btn" type="button" data-pull-config disabled>Load live config into X-ray</button>
+      </div>
+      <p class="fig-note" data-status-note>
+        No backend connected yet. Showing a real recorded run from local <code>Qwen/Qwen3-0.6B</code>. Start <code>python server.py</code> in <code>qwen-state-lab</code> (or paste your Railway URL) to probe live hidden states.
+      </p>
+    </div>
+
+    <div class="sheet live-controls">
+      <label class="live-prompt-wrap">
+        <span class="fig-label">Prompt</span>
+        <input
+          class="field-input"
+          type="text"
+          value="What is 17 * 24? Give the final answer."
+          data-prompt-input
+        />
+      </label>
+
+      <div class="live-sliders">
+        <label class="slider">
+          <span>Hook layer</span>
+          <input type="range" min="0" max="27" step="1" value="14" data-layer-slider />
+          <output data-layer-out>14</output>
+        </label>
+        <label class="slider">
+          <span>Steering α</span>
+          <input type="range" min="-2.0" max="2.0" step="0.1" value="0.4" data-strength-slider />
+          <output data-strength-out>+0.4</output>
+        </label>
+      </div>
+
+      <div class="fig-controls">
+        <button class="btn" type="button" data-think-toggle aria-pressed="true">Thinking mode: on</button>
+        <button class="btn primary" type="button" data-run-btn>Run live probe</button>
+      </div>
+    </div>
+
+    <div class="live-grid">
+      <div class="sheet">
+        <p class="fig-label" data-norms-title>Recorded contrastive state delta norms (Qwen3-0.6B)</p>
+        <div class="bars live-bars" data-norm-bars>
+          {OFFLINE_DELTAS.map((d) => (
+            <div class="bar-row">
+              <span class="name">layer {d.layer}</span>
+              <span class="bar-track"><span class="bar-fill pen" style={`--p:${d.maxPct}`}></span></span>
+              <span class="pct">{d.norm.toFixed(1)}</span>
+            </div>
+          ))}
+        </div>
+        <p class="fig-note-sub" data-lens-box>
+          When connected live, clicking <strong>Run live probe</strong> projects the chosen layer’s residual state straight through <code>lm_head</code> (Logit Lens) so you can watch Qwen3-0.6B refine its next-token guess layer by layer.
+        </p>
+      </div>
+
+      <div class="sheet">
+        <p class="fig-label">Baseline vs. post-prompt internal-state intervention</p>
+        <div class="live-compare-out">
+          <div class="live-out-box">
+            <span class="fig-label" data-base-meta>Baseline · 48 tokens in 8.2s (recorded)</span>
+            <pre class="live-pre" data-base-text>&lt;think&gt;
+Okay, so I need to figure out what 17 multiplied by 24 is. Hmm, let me think. I remember that when you multiply two numbers, you can break them down into smaller parts to make it easier</pre>
+          </div>
+          <div class="live-out-box">
+            <span class="fig-label" data-steer-meta>Steered · prefill shift α = +1.50 (recorded off-manifold example)</span>
+            <pre class="live-pre" data-steer-text>.question
+.question
+.question
+.question</pre>
+          </div>
+        </div>
+        <p class="fig-note-sub" data-steer-note>
+          Notice how pushing the residual stream by α = +1.50 across three layers without modifying any weights knocked generation off-manifold into repetition. That is why learned low-norm adapters (like LPTune) beat raw vector addition.
+        </p>
+      </div>
+    </div>
+  </fig-live-state>
+
+  <Fragment slot="caption">
+    <strong>Offline snapshot from real Qwen3-0.6B CPU runs, upgradeable to live inference.</strong> Works without a server for visitors on <code>pratie.dev</code>, and connects live to <code>localhost:8765</code> or a Railway deployment when you want to probe your own prompts.
+  </Fragment>
+</Figure>
+
+<style>
+  fig-live-state {
+    display: grid;
+    gap: 1rem;
+  }
+  .live-connect,
+  .live-controls {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .live-badge {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+    background: var(--field);
+    color: var(--ink-2);
+  }
+  .live-badge.is-online {
+    background: var(--mark-wash);
+    border-color: var(--mark);
+    color: var(--ink);
+  }
+  .live-badge.is-error {
+    background: var(--warn-wash);
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .live-url-row {
+    display: grid;
+    gap: 0.5rem;
+  }
+  @media (min-width: 40rem) {
+    .live-url-row {
+      grid-template-columns: 1fr auto auto;
+      align-items: center;
+    }
+  }
+  .live-prompt-wrap {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .live-sliders {
+    display: grid;
+    gap: 0.5rem;
+  }
+  @media (min-width: 40rem) {
+    .live-sliders {
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+  }
+  .live-grid {
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 46rem) {
+    .live-grid {
+      grid-template-columns: 1fr 1.1fr;
+      align-items: start;
+    }
+  }
+  .live-bars {
+    margin-top: 0.75rem;
+  }
+  .live-compare-out {
+    margin-top: 0.75rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .live-out-box {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .live-pre {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--field);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 9.5rem;
+    overflow-y: auto;
+  }
+</style>
+
+<script>
+  interface HealthPayload {
+    status: string;
+    model: string;
+    layers: number;
+    hidden_size: number;
+    config?: Record<string, unknown>;
+    tokenizer_config?: Record<string, unknown>;
+  }
+
+  interface InspectPayload {
+    model: string;
+    layer: number;
+    strength: number;
+    layer_norms: { layer: number; norm: number }[];
+    logit_lens: { token: string; prob: number }[];
+    baseline: { text: string; tokens: number; seconds: number };
+    steered: { text: string; tokens: number; seconds: number } | null;
+  }
+
+  class FigLiveState extends HTMLElement {
+    private connected = false;
+    private thinking = true;
+    private lastHealth: HealthPayload | null = null;
+
+    connectedCallback() {
+      const layerSlider = this.querySelector<HTMLInputElement>('[data-layer-slider]');
+      const layerOut = this.querySelector<HTMLOutputElement>('[data-layer-out]');
+      const strengthSlider = this.querySelector<HTMLInputElement>('[data-strength-slider]');
+      const strengthOut = this.querySelector<HTMLOutputElement>('[data-strength-out]');
+      const thinkBtn = this.querySelector<HTMLButtonElement>('[data-think-toggle]');
+      const checkBtn = this.querySelector<HTMLButtonElement>('[data-check-btn]');
+      const pullBtn = this.querySelector<HTMLButtonElement>('[data-pull-config]');
+      const runBtn = this.querySelector<HTMLButtonElement>('[data-run-btn]');
+
+      layerSlider?.addEventListener('input', () => {
+        if (layerOut) layerOut.textContent = layerSlider.value;
+      });
+
+      strengthSlider?.addEventListener('input', () => {
+        const v = Number(strengthSlider.value);
+        if (strengthOut) strengthOut.textContent = `${v >= 0 ? '+' : ''}${v.toFixed(1)}`;
+      });
+
+      thinkBtn?.addEventListener('click', () => {
+        this.thinking = !this.thinking;
+        thinkBtn.setAttribute('aria-pressed', String(this.thinking));
+        thinkBtn.textContent = `Thinking mode: ${this.thinking ? 'on' : 'off'}`;
+      });
+
+      checkBtn?.addEventListener('click', () => void this.checkHealth());
+      pullBtn?.addEventListener('click', () => this.pushConfigToXray());
+      runBtn?.addEventListener('click', () => void this.runLiveProbe());
+    }
+
+    private getBaseUrl(): string {
+      const raw = this.querySelector<HTMLInputElement>('[data-backend-url]')?.value.trim() || '';
+      return raw.replace(/\/+$/, '');
+    }
+
+    private setStatus(label: string, note: string, state: 'idle' | 'online' | 'error') {
+      const badge = this.querySelector('[data-status-badge]');
+      const noteEl = this.querySelector('[data-status-note]');
+      if (badge) {
+        badge.textContent = label;
+        badge.classList.toggle('is-online', state === 'online');
+        badge.classList.toggle('is-error', state === 'error');
+      }
+      if (noteEl) noteEl.textContent = note;
+    }
+
+    private async checkHealth() {
+      const base = this.getBaseUrl();
+      if (!base || typeof fetch !== 'function') {
+        this.setStatus('Offline snapshot', 'Enter a running localhost or Railway backend URL to connect.', 'idle');
+        return;
+      }
+      this.setStatus('Checking...', `Pinging ${base}/health`, 'idle');
+      try {
+        const res = await fetch(`${base}/health`, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as HealthPayload;
+        this.connected = true;
+        this.lastHealth = data;
+
+        const layerSlider = this.querySelector<HTMLInputElement>('[data-layer-slider]');
+        if (layerSlider && data.layers > 1) {
+          layerSlider.max = String(data.layers - 1);
+          if (Number(layerSlider.value) >= data.layers) {
+            layerSlider.value = String(Math.floor(data.layers / 2));
+            const layerOut = this.querySelector<HTMLOutputElement>('[data-layer-out]');
+            if (layerOut) layerOut.textContent = layerSlider.value;
+          }
+        }
+
+        const pullBtn = this.querySelector<HTMLButtonElement>('[data-pull-config]');
+        if (pullBtn) pullBtn.disabled = !data.config;
+
+        this.setStatus(
+          `Connected · ${data.model}`,
+          `Ready: ${data.layers} layers, hidden_size ${data.hidden_size}. Run any prompt to inspect real residual norms and Logit Lens predictions.`,
+          'online',
+        );
+      } catch {
+        this.connected = false;
+        this.lastHealth = null;
+        this.setStatus(
+          'Offline snapshot',
+          `Could not reach ${base}/health. Start python server.py locally or paste a live Railway URL.`,
+          'error',
+        );
+      }
+    }
+
+    private pushConfigToXray() {
+      if (!this.lastHealth?.config) return;
+      window.dispatchEvent(
+        new CustomEvent('xray:load-config', {
+          detail: {
+            name: this.lastHealth.model,
+            config: this.lastHealth.config,
+            tokenizer_config: this.lastHealth.tokenizer_config,
+          },
+        }),
+      );
+    }
+
+    private async runLiveProbe() {
+      const base = this.getBaseUrl();
+      if (!base || typeof fetch !== 'function') {
+        this.setStatus('Offline snapshot', 'Connect to a running Python server first to run live prompts.', 'idle');
+        return;
+      }
+      const prompt = this.querySelector<HTMLInputElement>('[data-prompt-input]')?.value.trim() || '';
+      if (!prompt) return;
+
+      const layer = Number(this.querySelector<HTMLInputElement>('[data-layer-slider]')?.value || 14);
+      const strength = Number(this.querySelector<HTMLInputElement>('[data-strength-slider]')?.value || 0);
+      const runBtn = this.querySelector<HTMLButtonElement>('[data-run-btn]');
+      if (runBtn) {
+        runBtn.disabled = true;
+        runBtn.textContent = 'Running on model...';
+      }
+
+      try {
+        const res = await fetch(`${base}/inspect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt,
+            layer,
+            strength,
+            enable_thinking: this.thinking,
+            max_new_tokens: 48,
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as InspectPayload;
+        this.connected = true;
+        this.renderLiveResult(data);
+        this.setStatus(
+          `Connected · ${data.model}`,
+          `Probed layer ${data.layer} live on ${data.model}.`,
+          'online',
+        );
+      } catch {
+        this.setStatus(
+          'Offline snapshot',
+          `Backend unreachable at ${base}/inspect. Start python server.py in qwen-state-lab (or deploy it to Railway) to run live prompts.`,
+          'error',
+        );
+      } finally {
+        if (runBtn) {
+          runBtn.disabled = false;
+          runBtn.textContent = 'Run live probe';
+        }
+      }
+    }
+
+    private renderLiveResult(data: InspectPayload) {
+      const normsTitle = this.querySelector('[data-norms-title]');
+      if (normsTitle) normsTitle.textContent = `Live residual-stream L2 norms across layers (${data.model})`;
+
+      const barsEl = this.querySelector('[data-norm-bars]');
+      if (barsEl && data.layer_norms.length > 0) {
+        const maxNorm = Math.max(...data.layer_norms.map((d) => d.norm), 1);
+        // Show every 4th layer plus the selected layer so the figure stays compact at 390px
+        const picked = data.layer_norms.filter(
+          (d, idx) => idx === 0 || idx === data.layer_norms.length - 1 || d.layer === data.layer || idx % 4 === 0,
+        );
+        barsEl.replaceChildren(
+          ...picked.map((d) => {
+            const row = document.createElement('div');
+            row.className = d.layer === data.layer ? 'bar-row is-picked' : 'bar-row';
+            const pct = Math.min(1, d.norm / maxNorm);
+            row.innerHTML = `<span class="name"></span><span class="bar-track"><span class="bar-fill" style="--p:${pct.toFixed(4)}"></span></span><span class="pct"></span>`;
+            row.querySelector('.name')!.textContent = `layer ${d.layer}`;
+            row.querySelector('.pct')!.textContent = d.norm.toFixed(1);
+            return row;
+          }),
+        );
+      }
+
+      const lensBox = this.querySelector('[data-lens-box]');
+      if (lensBox && data.logit_lens.length > 0) {
+        const wrap = document.createElement('div');
+        const label = document.createElement('span');
+        label.textContent = `Logit Lens at layer ${data.layer} (top next-token guesses): `;
+        wrap.appendChild(label);
+        data.logit_lens.forEach((item, i) => {
+          const chip = document.createElement('span');
+          chip.className = `tok c${i % 5}`;
+          chip.textContent = `${item.token.replace(/^ /, '·')} ${(item.prob * 100).toFixed(0)}%`;
+          wrap.appendChild(chip);
+          wrap.appendChild(document.createTextNode(' '));
+        });
+        lensBox.replaceChildren(wrap);
+      }
+
+      const baseMeta = this.querySelector('[data-base-meta]');
+      const baseText = this.querySelector('[data-base-text]');
+      if (baseMeta) {
+        baseMeta.textContent = `Baseline · ${data.baseline.tokens} tokens in ${data.baseline.seconds.toFixed(1)}s (live)`;
+      }
+      if (baseText) baseText.textContent = data.baseline.text;
+
+      const steerMeta = this.querySelector('[data-steer-meta]');
+      const steerText = this.querySelector('[data-steer-text]');
+      if (data.steered) {
+        if (steerMeta) {
+          steerMeta.textContent = `Steered · layer ${data.layer}, α = ${data.strength >= 0 ? '+' : ''}${data.strength.toFixed(1)} (${data.steered.tokens} tokens in ${data.steered.seconds.toFixed(1)}s)`;
+        }
+        if (steerText) steerText.textContent = data.steered.text;
+      } else {
+        if (steerMeta) steerMeta.textContent = 'Steered · set α ≠ 0 to compare intervention';
+        if (steerText) steerText.textContent = 'Steering strength is 0.0 (identical to baseline).';
+      }
+    }
+  }
+
+  if (!customElements.get('fig-live-state')) {
+    customElements.define('fig-live-state', FigLiveState);
+  }
+</script>
